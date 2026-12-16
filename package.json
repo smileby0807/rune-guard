@@ -1,0 +1,14 @@
+{
+  "name": "rune-guard",
+  "version": "1.0.0",
+  "private": true,
+  "description": "3D 타워 디펜스 게임 룬 가드",
+  "scripts": {
+    "copy-web": "node scripts/copy-web.mjs"
+  },
+  "dependencies": {
+    "@capacitor/android": "^6.2.0",
+    "@capacitor/cli": "^6.2.0",
+    "@capacitor/core": "^6.2.0"
+  }
+}

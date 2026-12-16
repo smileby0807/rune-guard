@@ -1,0 +1,64 @@
+# main에 올라올 때마다 APK를 만들어 Releases에 올린다.
+name: Android APK
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - name: Capacitor 설치
+        run: npm install
+
+      - name: 게임 파일 복사
+        run: npm run copy-web
+
+      - name: 안드로이드 프로젝트 생성
+        run: npx cap add android
+
+      - name: 가로 화면 고정, 아이콘 교체
+        run: |
+          sed -i 's/android:name=".MainActivity"/android:name=".MainActivity"\n            android:screenOrientation="sensorLandscape"/' android/app/src/main/AndroidManifest.xml
+          rm -rf android/app/src/main/res/mipmap-anydpi-v26
+          for d in android/app/src/main/res/mipmap-*; do
+            cp icons/icon-192.png "$d/ic_launcher.png"
+            cp icons/icon-192.png "$d/ic_launcher_round.png"
+            rm -f "$d/ic_launcher_foreground.png"
+          done
+
+      - name: APK 빌드
+        working-directory: android
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleDebug --no-daemon
+          cp app/build/outputs/apk/debug/app-debug.apk ../rune-guard.apk
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: rune-guard-apk
+          path: rune-guard.apk
+
+      - name: Releases에 올리기
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: build-${{ github.run_number }}
+          name: 룬 가드 빌드 ${{ github.run_number }}
+          body: 안드로이드 휴대폰에서 rune-guard.apk를 받아 설치하십시오.
+          files: rune-guard.apk

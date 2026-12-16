@@ -1,0 +1,8 @@
+{
+  "appId": "io.github.runeguard.app",
+  "appName": "룬 가드",
+  "webDir": "www",
+  "android": {
+    "backgroundColor": "#0b1520"
+  }
+}
