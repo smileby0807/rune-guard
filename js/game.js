@@ -30,9 +30,13 @@ const ENEMIES = {
   orc: { n: '오크 전사', hp: 150, sp: 1.8, ar: .45, g: 18, lc: 1, sz: 1.05, hb: 2.2 },
   bat: { n: '박쥐', hp: 46, sp: 3, ar: 0, g: 10, lc: 1, sz: .9, hb: .7, fly: 1 },
   shaman: { n: '고블린 주술사', hp: 85, sp: 2.1, ar: 0, mr: .5, g: 16, lc: 1, sz: .95, hb: 2, heal: 1 },
+  skeleton: { n: '해골 기사', hp: 125, sp: 2.0, ar: .3, g: 15, lc: 1, sz: 1, hb: 2.1 },
+  wraith: { n: '망령', hp: 95, sp: 2.6, ar: 0, mr: .55, g: 15, lc: 1, sz: 1, hb: 1.1, fly: 1, fh: 1.7 },
   troll: { n: '트롤', hp: 460, sp: 1.4, ar: .25, g: 45, lc: 2, sz: 1.3, hb: 3, regen: 5 },
   golem: { n: '바위 골렘', hp: 2600, sp: 1.0, ar: .35, g: 250, lc: 8, sz: 1.4, hb: 4.6, boss: 1 },
+  lord: { n: '균열의 군주', hp: 5200, sp: .85, ar: .3, mr: .3, g: 500, lc: 20, sz: 1.6, hb: 4.9, boss: 1 },
 };
+// 일반 웨이브 틀: [적, 수, 간격(초), 시작 지연(초)]
 const WAVES = [
   [['goblin', 8, 1.1, 0]],
   [['goblin', 10, .9, 0], ['wolf', 4, 1.2, 6]],
@@ -46,28 +50,74 @@ const WAVES = [
   [['goblin', 15, .5, 0], ['wolf', 12, .5, 4], ['troll', 2, 4, 8]],
   [['orc', 10, 1.2, 0], ['shaman', 6, 1.6, 3], ['bat', 10, .7, 6]],
   [['troll', 3, 3.5, 0], ['wolf', 14, .45, 3], ['orc', 8, 1.2, 8]],
-  [['goblin', 20, .4, 0], ['troll', 2, 4, 5], ['golem', 1, 0, 10]],
 ];
-const MAPS = [
-  { id: 'vale', n: '초록 골짜기', sub: '왕국 외곽의 평화롭던 골짜기. 균열에서 나온 첫 무리를 막아내십시오.', theme: 'grass', hm: 1, gold: 280, waves: [0, 1, 2, 3, 4, 5, 6, 7, 8, 12],
-    path: [[-24, -6], [-17, -6], [-13, -11], [-7, -11], [-4, -4], [-8, 3], [-4, 10], [4, 10], [7, 3], [4, -4], [8, -11], [15, -11], [18, -3], [14, 4], [18, 9], [24, 9]] },
-  { id: 'canyon', n: '붉은 협곡', sub: '모래바람 부는 협곡 길. 빠른 늑대 떼와 박쥐 무리가 몰려옵니다.', theme: 'desert', hm: 1.25, gold: 320, waves: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 12],
-    path: [[-24, 9], [-16, 9], [-12, 3], [-16, -4], [-10, -11], [-2, -9], [0, -1], [-4, 6], [3, 11], [10, 6], [8, -2], [12, -10], [19, -8], [20, 0], [24, 3]] },
-  { id: 'pass', n: '얼음 고개', sub: '눈보라 속 마지막 관문. 트롤과 바위 골렘이 성채를 노립니다.', theme: 'snow', hm: 1.55, gold: 360, waves: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12],
-    path: [[-24, -11], [-17, -11], [-12, -5], [-17, 2], [-12, 10], [-3, 10], [1, 3], [-4, -4], [2, -11], [10, -11], [13, -4], [9, 4], [13, 11], [20, 8], [20, -2], [24, -5]] },
+// 스테이지마다 마지막 웨이브(보스전)
+const BOSSW = [
+  [['goblin', 12, .6, 0], ['orc', 4, 1.6, 4], ['troll', 1, 0, 10]],
+  [['wolf', 12, .5, 0], ['bat', 8, .8, 4], ['troll', 2, 4, 8]],
+  [['goblin', 16, .45, 0], ['troll', 2, 4, 5], ['golem', 1, 0, 10]],
+  [['orc', 8, 1.2, 0], ['shaman', 4, 2, 3], ['golem', 1, 0, 9]],
+  [['skeleton', 10, 1, 0], ['shaman', 5, 1.8, 3], ['golem', 1, 0, 8]],
+  [['troll', 3, 3, 0], ['skeleton', 10, .9, 4], ['golem', 1, 0, 10]],
+  [['orc', 12, .9, 0], ['troll', 3, 3, 4], ['golem', 2, 8, 10]],
+  [['wraith', 10, .8, 0], ['troll', 4, 2.6, 4], ['golem', 2, 7, 9]],
+  [['skeleton', 14, .7, 0], ['wraith', 10, .8, 3], ['troll', 4, 2.5, 6], ['golem', 2, 7, 10]],
+  [['wraith', 12, .7, 0], ['troll', 5, 2.4, 4], ['golem', 1, 0, 8], ['lord', 1, 0, 18]],
 ];
+const mz = p => p.map(([x, z]) => [x, -z]);
+const P_VALE = [[-24, -6], [-17, -6], [-13, -11], [-7, -11], [-4, -4], [-8, 3], [-4, 10], [4, 10], [7, 3], [4, -4], [8, -11], [15, -11], [18, -3], [14, 4], [18, 9], [24, 9]];
+const P_CANYON = [[-24, 9], [-16, 9], [-12, 3], [-16, -4], [-10, -11], [-2, -9], [0, -1], [-4, 6], [3, 11], [10, 6], [8, -2], [12, -10], [19, -8], [20, 0], [24, 3]];
+const P_PASS = [[-24, -11], [-17, -11], [-12, -5], [-17, 2], [-12, 10], [-3, 10], [1, 3], [-4, -4], [2, -11], [10, -11], [13, -4], [9, 4], [13, 11], [20, 8], [20, -2], [24, -5]];
+const P_COAST = [[-24, -2], [-18, -2], [-15, -10], [-8, -10], [-6, 0], [-8, 9], [-1, 10], [2, 2], [1, -6], [6, -11], [12, -8], [13, 0], [10, 8], [16, 11], [21, 6], [24, 3]];
+const P_RIDGE = [[-24, 10], [-15, 10], [-10, 4], [-15, -3], [-12, -10], [-3, -10], [1, -3], [-2, 4], [4, 10], [12, 10], [16, 3], [11, -4], [15, -10], [21, -9], [24, -6]];
+const P_MARSH = [[-24, -5], [-16, -5], [-12, -11], [-2, -11], [8, -11], [15, -7], [14, 1], [5, 3], [-5, 2], [-11, 7], [-4, 11], [6, 11], [14, 10], [20, 6], [24, 6]];
+const STAGES = [
+  { id: 's1', n: '초록 골짜기', sub: '왕국 외곽의 평화롭던 골짜기. 균열에서 나온 첫 무리를 막아내십시오.', theme: 'grass', waves: 8, gold: 260, hm: 1, path: P_VALE },
+  { id: 's2', n: '푸른 해안', sub: '등대가 지키는 해안 마을. 바다 건너 박쥐 떼가 날아듭니다.', theme: 'beach', waves: 9, gold: 280, hm: 1.05, path: P_COAST },
+  { id: 's3', n: '단풍 숲', sub: '붉게 물든 숲길. 늑대 무리가 낙엽을 헤치고 달려옵니다.', theme: 'autumn', waves: 10, gold: 300, hm: 1.1, path: mz(P_CANYON) },
+  { id: 's4', n: '붉은 협곡', sub: '모래바람 부는 협곡. 갑옷을 두른 오크 전사들이 진군합니다.', theme: 'desert', waves: 10, gold: 310, hm: 1.15, path: P_CANYON },
+  { id: 's5', n: '안개 늪', sub: '독안개가 깔린 늪지. 주술사들이 괴물을 끝없이 치료합니다.', theme: 'swamp', waves: 11, gold: 320, hm: 1.2, path: P_MARSH },
+  { id: 's6', n: '바위 산맥', sub: '험준한 산길. 해골 기사들이 녹슨 칼을 들고 올라옵니다.', theme: 'mountain', waves: 11, gold: 330, hm: 1.25, path: P_RIDGE },
+  { id: 's7', n: '잿빛 전쟁터', sub: '옛 전쟁의 흔적이 남은 평원. 적의 대군이 다시 몰려옵니다.', theme: 'battle', waves: 12, gold: 350, hm: 1.3, path: mz(P_VALE) },
+  { id: 's8', n: '얼음 고개', sub: '눈보라 속 관문. 트롤과 바위 골렘이 성채를 노립니다.', theme: 'snow', waves: 12, gold: 360, hm: 1.35, path: P_PASS },
+  { id: 's9', n: '불의 화산', sub: '용암이 흐르는 화산 지대. 망령들이 하늘을 뒤덮습니다.', theme: 'volcano', waves: 13, gold: 380, hm: 1.4, path: mz(P_RIDGE) },
+  { id: 's10', n: '어둠의 균열', sub: '모든 괴물이 태어난 곳. 균열의 군주를 쓰러뜨리십시오.', theme: 'rift', waves: 15, gold: 400, hm: 1.75, path: mz(P_MARSH) },
+];
+// 스테이지의 웨이브 목록을 만든다. 앞 스테이지는 쉬운 틀까지만 쓰고, 뒤로 갈수록 수가 늘고 새 적이 섞인다.
+function stageWaves(si) {
+  const N = STAGES[si].waves, maxT = Math.min(11, 5 + si), out = [];
+  for (let w = 0; w < N - 1; w++) {
+    const ti = Math.min(11, Math.round(w * maxT / Math.max(1, N - 2))), cm = 1 + si * .06 + Math.max(0, w - 10) * .08, grp = [];
+    for (const [t, n, gap, dl] of WAVES[ti]) {
+      const c = Math.max(1, Math.round(n * cm)), sub = t === 'orc' && si >= 4 ? 'skeleton' : t === 'bat' && si >= 6 ? 'wraith' : null;
+      if (sub && c > 1) { grp.push([t, Math.ceil(c / 2), gap * 2, dl], [sub, Math.floor(c / 2), gap * 2, dl + gap]); } else grp.push([t, c, gap, dl]);
+    }
+    out.push(grp);
+  }
+  out.push(BOSSW[si]); return out;
+}
 const THEMES = {
   grass: { g1: '#7cbf4a', g2: '#5e9e38', hill: '#9ab85e', edge: '#6a8a3a', dirt: '#b48c5a', sand: '#e6d39a', deep: '#2f7a8e', water: '#2a9ad0', fog: '#a8dcf2', rock: '#8e8a84', road: '#ffffff', sun: ['#fff2d8', 2.6], hemi: ['#ffffff', '#5a6a40', 1.15], exp: 1, roof: '#3a5ab0' },
+  beach: { g1: '#d8d08a', g2: '#b8c470', hill: '#9ab460', edge: '#d0bc84', dirt: '#c0a070', sand: '#f6e8bc', deep: '#127aa8', water: '#16b6dc', fog: '#bfeaf8', rock: '#a8a094', road: '#fff0d8', sun: ['#fff6e2', 2.7], hemi: ['#ffffff', '#7a8a6a', 1.2], exp: 1, roof: '#2a7ac0', hills: .5 },
+  autumn: { g1: '#b8a24a', g2: '#a6863c', hill: '#9a7a42', edge: '#8a7038', dirt: '#9a7048', sand: '#dcc890', deep: '#2a6a7a', water: '#3a8ab0', fog: '#f2dab4', rock: '#8a8278', road: '#f4dcbc', sun: ['#ffe2b4', 2.6], hemi: ['#fff0d8', '#6a5030', 1.1], exp: 1, roof: '#a03a2a' },
   desert: { g1: '#e2b874', g2: '#cf9e5e', hill: '#c8804c', edge: '#b88a52', dirt: '#a8734a', sand: '#f0dca4', deep: '#23858e', water: '#28b4c4', fog: '#f2dcb8', rock: '#b4704a', road: '#ecd2b0', sun: ['#fff0d0', 2.8], hemi: ['#fff4e0', '#8a6040', 1.1], exp: 1, roof: '#b0442e' },
+  swamp: { g1: '#5e7c38', g2: '#4a6a2e', hill: '#6a7a44', edge: '#4e5a32', dirt: '#6e5c3c', sand: '#7a7a4a', deep: '#1e3a2a', water: '#3e5e40', fog: '#9aae94', rock: '#6a6e64', road: '#c0b090', sun: ['#eef4d8', 2.1], hemi: ['#dcebd2', '#3a4a2a', 1.2], exp: .97, roof: '#4a6a3a', hills: .6 },
+  mountain: { g1: '#78a04a', g2: '#5a8a3c', hill: '#8a8a80', edge: '#6a7a48', dirt: '#9a8060', sand: '#c8c0a0', deep: '#2a5a7a', water: '#3a8ac0', fog: '#bad2e6', rock: '#7a7a78', road: '#e4d8c4', sun: ['#fff4e4', 2.6], hemi: ['#ffffff', '#5a6050', 1.15], exp: 1, roof: '#5a4ab0', hills: 2.3, snowcap: 1 },
+  battle: { g1: '#7e7c4c', g2: '#6a6642', hill: '#7a6a50', edge: '#5e5440', dirt: '#7a6048', sand: '#a8987a', deep: '#3a4a50', water: '#4a6a78', fog: '#c4bcac', rock: '#6a6460', road: '#ccbca4', sun: ['#ffe8c8', 2.4], hemi: ['#f0e8e0', '#4a4038', 1.1], exp: .98, roof: '#8a2a2a' },
   snow: { g1: '#f2f6fc', g2: '#d6e2f0', hill: '#c6d2e2', edge: '#b4c2d6', dirt: '#97a2b2', sand: '#d4e4f0', deep: '#2a5a80', water: '#3a80b8', fog: '#d4e6f4', rock: '#7e8a98', road: '#c8d2e0', sun: ['#fff6ec', 2.4], hemi: ['#eaf2ff', '#7a8aa0', 1.25], exp: .92, roof: '#2a7a8a' },
+  volcano: { g1: '#4e4644', g2: '#3c3634', hill: '#5a4a44', edge: '#2e2826', dirt: '#6e5248', sand: '#2a2220', deep: '#3a1408', water: '#ff5a12', fog: '#4a3028', rock: '#3a3434', road: '#b8968a', sun: ['#ffcca8', 2.3], hemi: ['#ffd8c0', '#5a2010', 1.1], exp: 1, roof: '#3a2a2a', lava: 1, hills: 1.2 },
+  rift: { g1: '#4c3c6c', g2: '#3a2e58', hill: '#5a4a7a', edge: '#2e2448', dirt: '#6a5a80', sand: '#2a2040', deep: '#1a0a30', water: '#7a2ad0', fog: '#22163a', rock: '#4a4060', road: '#bcaadc', sun: ['#dccfff', 2.1], hemi: ['#d0c0ff', '#3a2060', 1.2], exp: 1.05, roof: '#5a2a9a', lava: 1 },
 };
 const HX = 28, HZ = 18, PATH_Y = -.1, PAD_Y = .5;
 
 /* ---------- 저장 ---------- */
-const KEY = 'rune-guard-v1';
+const KEY = 'rune-guard-v2', SAVE_KEY = 'rune-guard-save';
 let SV = null; try { SV = JSON.parse(localStorage.getItem(KEY)); } catch (e) { }
-SV = Object.assign({ stars: {}, mute: 0 }, SV || {});
+SV = Object.assign({ stars: {}, music: 1, sfx: 1 }, SV || {});
 const persist = () => { try { localStorage.setItem(KEY, JSON.stringify(SV)); } catch (e) { } };
+const unlocked = i => i === 0 || (SV.stars[STAGES[i - 1].id] || 0) > 0;
+function loadSave() { try { const s = JSON.parse(localStorage.getItem(SAVE_KEY)); return s && s.v === 2 && STAGES[s.si] ? s : null; } catch (e) { return null; } }
+function clearSave() { try { localStorage.removeItem(SAVE_KEY); } catch (e) { } }
 
 /* ---------- 렌더러 ---------- */
 const view = $('#view');
@@ -135,7 +185,7 @@ function burst(p, n, col, spd, size, life, grav = 6, up = 3) { _c.set(col); for 
 function puff(p, n, col, size, life, spd = 1.2) { _c.set(col); for (let i = 0; i < n; i++) smoke.emit(p.x + rnd(-.3, .3), p.y + rnd(0, .3), p.z + rnd(-.3, .3), rnd(-spd, spd), rnd(.4, 1.6), rnd(-spd, spd), rnd(life * .6, life), _c, size * rnd(.7, 1.2), size * 1.2, -.2); }
 
 /* ---------- 길, 지형 ---------- */
-let PATH = null, TH = null, MAP = null, W = null, PADS = [], padHits = [], castlePos = new V3(), cavePos = new V3(), water = null, flags = [], portalM = null;
+let PATH = null, TH = null, MAP = null, W = null, PADS = [], padHits = [], castlePos = new V3(), cavePos = new V3(), water = null, flags = [], portalM = null, FIRES = [], FLOATS = [];
 function buildPath(pts) {
   const c = new THREE.CatmullRomCurve3(pts.map(p => new V3(p[0], 0, p[1])), false, 'centripetal'), len = c.getLength(), n = Math.ceil(len / .25), sp = c.getSpacedPoints(n);
   const P = { n, len, step: len / n, x: new Float32Array(n + 1), z: new Float32Array(n + 1), tx: new Float32Array(n + 1), tz: new Float32Array(n + 1) };
@@ -148,7 +198,7 @@ function pathDist(x, z, stride = 1) { let b = 1e9; const P = PATH; for (let i = 
 function islandD(x, z) { const a = HX - 6, b = HZ - 6, qx = Math.abs(x) - a, qz = Math.abs(z) - b; return Math.hypot(Math.max(qx, 0), Math.max(qz, 0)) + Math.min(Math.max(qx, qz), 0) - 6; }
 function Hraw(x, z, dp) {
   const e = islandD(x, z) + (fbm(x * .09 + 7, z * .09, 3) - .5) * 3.2;
-  let h = .22 + (fbm(x * .11, z * .11, 3) - .5) * .35 + Math.max(0, fbm(x * .06 + 11, z * .06 + 5, 4) - .5) * 9 * sst(3.5, 9, dp);
+  let h = .22 + (fbm(x * .11, z * .11, 3) - .5) * .35 + Math.max(0, fbm(x * .06 + 11, z * .06 + 5, 4) - .5) * 9 * (TH.hills ?? 1) * sst(3.5, 9, dp);
   h = lerp(h, -3.2, sst(-3.5, 2.5, e));
   const dc = Math.hypot(x - castlePos.x, z - castlePos.z); h = lerp(.2, h, sst(5, 8, dc));
   const dv = Math.hypot(x - cavePos.x, z - cavePos.z); h = lerp(Math.max(h, .2), h, sst(3, 6, dv));
@@ -158,6 +208,7 @@ function H(x, z, dp = pathDist(x, z, 2)) { let h = Hraw(x, z, dp); for (const p 
 function colAt(x, z, h, dp, c) {
   const n = fbm(x * .25, z * .25, 3); c.set(TH.g1).lerp(_c.set(TH.g2), sst(.35, .7, n));
   if (h > .7) c.lerp(_c.set(TH.hill), sst(.7, 2.6, h) * .75);
+  if (TH.snowcap && h > 2.6) c.lerp(_c.set('#f4f8ff'), sst(2.6, 4.2, h + (n - .5) * 1.2));
   if (dp < 2.8) c.lerp(_c.set(TH.edge), (1 - sst(1.7, 2.8, dp)) * .6);
   if (dp < 1.75) c.set(TH.dirt);
   if (h < -.15) c.lerp(_c.set(TH.sand), sst(-.15, -.45, h));
@@ -178,7 +229,7 @@ function disposeObj(o) { o.traverse(m => { if (m.geometry && !m.geometry.shared)
 
 function buildWorld(mi) {
   if (W) { disposeObj(W); scene.remove(W); }
-  MAP = MAPS[mi]; TH = THEMES[MAP.theme]; W = new THREE.Group(); scene.add(W); flags = [];
+  MAP = STAGES[mi]; TH = THEMES[MAP.theme]; W = new THREE.Group(); scene.add(W); flags = []; FIRES = []; FLOATS = [];
   PATH = buildPath(MAP.path);
   { const p = new V3(); pathAt(PATH.len, 0, p); const t = [PATH.tx[PATH.n], PATH.tz[PATH.n]]; castlePos.set(p.x + t[0] * 2.6, 0, p.z + t[1] * 2.6); pathAt(0, 0, p); cavePos.set(p.x - PATH.tx[0] * .8, 0, p.z - PATH.tz[0] * .8); }
   scene.background = new THREE.Color(TH.fog); scene.fog = new THREE.Fog(TH.fog, 75, 170);
@@ -195,7 +246,10 @@ function buildWorld(mi) {
   g.setAttribute('color', new THREE.BufferAttribute(col, 3)); g.computeVertexNormals(); TX.detail.repeat.set(SX / 6, SZ / 6);
   const ground = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ vertexColors: true, map: TX.detail, roughness: .95 })); ground.receiveShadow = true; W.add(ground);
   // 물
-  TX.waterN.repeat.set(40, 40); water = new THREE.Mesh(new THREE.PlaneGeometry(400, 400), new THREE.MeshStandardMaterial({ color: TH.water, roughness: .12, metalness: .1, normalMap: TX.waterN, normalScale: new THREE.Vector2(.5, .5), envMap: ENV, envMapIntensity: .7, transparent: true, opacity: .86 }));
+  TX.waterN.repeat.set(40, 40);
+  const wmat = TH.lava ? new THREE.MeshStandardMaterial({ color: TH.deep, emissive: TH.water, emissiveIntensity: .9, roughness: .5, normalMap: TX.waterN, normalScale: new THREE.Vector2(1.4, 1.4) })
+    : new THREE.MeshStandardMaterial({ color: TH.water, roughness: .12, metalness: .1, normalMap: TX.waterN, normalScale: new THREE.Vector2(.5, .5), envMap: ENV, envMapIntensity: .7, transparent: true, opacity: .86 });
+  water = new THREE.Mesh(new THREE.PlaneGeometry(400, 400), wmat);
   water.rotation.x = -Math.PI / 2; water.position.y = -.55; W.add(water);
   // 길
   { const N = PATH.n, hw = 1.45, pos = [], uv = [], idx = []; for (let i = 0; i <= N; i++) { const x = PATH.x[i], z = PATH.z[i], lx = PATH.tz[i], lz = -PATH.tx[i]; pos.push(x - lx * hw, -.07, z - lz * hw, x + lx * hw, -.07, z + lz * hw); const v = i * PATH.step / 5; uv.push(0, v, 1, v); if (i < N) { const k = i * 2; idx.push(k, k + 2, k + 1, k + 1, k + 2, k + 3); } }
@@ -211,33 +265,103 @@ function buildWorld(mi) {
   scenery(); buildCastle(); buildCave();
   R.shadowMap.needsUpdate = true;
 }
+const leafM = () => mat('#ffffff', { vertexColors: true, flatShading: false, roughness: .9 });
+const pickC = (r, a) => a[(r * a.length) | 0];
+function sGrass(n, seed, cols) { const tf = scatter(n, seed, 1.9, 1.5, -1.5); inst(CONE4, mat('#ffffff'), tf.map(t => ({ x: t.x, y: t.y, z: t.z, s: .12 + t.r * .08, sy: .3 + t.r * .35, ry: t.r * 6, rz: (t.r - .5) * .4, c: pickC(t.r, cols) })), false); }
+function sBlobTrees(n, seed, cols, trunk = '#7a5a3a') {
+  const trees = scatter(n, seed, 3.6, 3), tk = [], bl = [];
+  for (const t of trees) { const s = .36 + t.r * .3, cc = pickC(t.r, cols); tk.push({ x: t.x, y: t.y, z: t.z, s, sy: s }); for (let k = 0; k < 3; k++) { const a = k * 2.1 + t.r * 6; bl.push({ x: t.x + Math.cos(a) * 1.1 * s, y: t.y + (3.4 + (k % 2) * .8) * s, z: t.z + Math.sin(a) * 1.1 * s, s: (1.5 + hash(k, t.x) * .6) * s, ry: a, c: cc }); } bl.push({ x: t.x, y: t.y + 4.6 * s, z: t.z, s: 1.6 * s, c: cc }); }
+  const tg = new THREE.CylinderGeometry(.16, .28, 4, 7); tg.translate(0, 2, 0); inst(tg, mat(trunk), tk); inst(BLOBG, leafM(), bl);
+}
+function sBushes(n, seed, cols, sy = 1) { const bu = scatter(n, seed, 2.3, 2); inst(BLOBG, leafM(), bu.map(t => ({ x: t.x, y: t.y + .25, z: t.z, s: .5 + t.r * .4, sy: (.4 + t.r * .3) * sy, c: pickC(t.r, cols) }))); }
+function sDots(n, seed, cols, s = .09, y = .12, m = null) { const fl = scatter(n, seed, 2, 1.6); inst(SPH, m || mat('#ffffff', { flatShading: false }), fl.map(t => ({ x: t.x, y: t.y + y, z: t.z, s, c: m ? null : pickC(t.r, cols) })), false); }
+function sPines(n, seed, leaf, snow) {
+  const pines = scatter(n, seed, 3.4, 2.8), tk = [], cg = [], cs = [];
+  for (const t of pines) { const s = .42 + t.r * .4; tk.push({ x: t.x, y: t.y, z: t.z, s }); for (let k = 0; k < 3; k++) { cg.push({ x: t.x, y: t.y + (1.3 + k * 1.25) * s, z: t.z, s: s * (1.8 - k * .45), sy: s * 1.7, ry: t.r * 6 }); if (snow) cs.push({ x: t.x, y: t.y + (1.62 + k * 1.25) * s, z: t.z, s: s * (1.45 - k * .38), sy: s * 1.1, ry: t.r * 6 + .3 }); } }
+  const tg = new THREE.CylinderGeometry(.14, .24, 1.8, 6); tg.translate(0, .9, 0); inst(tg, mat('#5a4030'), tk);
+  const cn = new THREE.ConeGeometry(1, 1, 8); cn.translate(0, .5, 0); inst(cn, mat(leaf), cg); if (snow) inst(cn, mat('#f6faff', { roughness: .6 }), cs);
+}
+function sPalms(n, seed) {
+  const pa = scatter(n, seed, 4, 3.5); const tg = new THREE.CylinderGeometry(.11, .17, 3.2, 6); tg.translate(0, 1.6, 0); inst(tg, mat('#8a6a48'), pa.map(t => ({ x: t.x, y: t.y, z: t.z, rz: (t.r - .5) * .3 })));
+  const lv = []; pa.forEach(t => { for (let k = 0; k < 6; k++) lv.push({ x: t.x - 3.2 * Math.sin((t.r - .5) * .3), y: t.y + 3.15, z: t.z, ry: k / 6 * 6.283 + t.r, rx: .55, sx: .3, sy: .04, sz: 1.5, c: k % 2 ? '#4a9a3a' : '#5aaa42' }); });
+  const lg = new THREE.BoxGeometry(1, 1, 1); lg.translate(0, 0, .5); inst(lg, mat('#ffffff'), lv);
+}
+function sDeadTrees(n, seed, col) {
+  const tr = scatter(n, seed, 3.2, 2.6), tk = [], br = [];
+  for (const t of tr) { const s = .5 + t.r * .4; tk.push({ x: t.x, y: t.y, z: t.z, s, rz: (t.r - .5) * .2 }); for (let k = 0; k < 3; k++) { const a = k * 2.1 + t.r * 5; br.push({ x: t.x + Math.cos(a) * .12 * s, y: t.y + (1.6 + k * .45) * s, z: t.z + Math.sin(a) * .12 * s, s: s * .9, ry: Math.PI - a, rz: .9 }); } }
+  const tg = new THREE.CylinderGeometry(.08, .2, 3, 5); tg.translate(0, 1.5, 0); inst(tg, mat(col), tk);
+  const bg = new THREE.CylinderGeometry(.03, .07, 1.2, 4); bg.translate(0, .6, 0); inst(bg, mat(col), br);
+}
+function sCrystals(n, seed, col, em, k = .6) { const ic = scatter(n, seed, 3, 2.5); inst(OCT, new THREE.MeshStandardMaterial({ color: col, emissive: em, emissiveIntensity: k, roughness: .1, envMap: ENV, flatShading: true }), ic.map(t => ({ x: t.x, y: t.y + .5, z: t.z, sx: .35, sy: 1 + t.r, sz: .35, rz: (t.r - .5) * .6, ry: t.r * 6 }))); }
+function addFire(list, k) { for (const t of list) FIRES.push({ x: t.x, y: t.y, z: t.z, k }); }
+function boat(x, z, ry) {
+  const g = new THREE.Group(), wd = mat('#ffffff', { map: TX.wood }); g.position.set(x, -.45, z); g.rotation.y = ry; W.add(g);
+  part(g, BOX, wd, 0, .15, 0, .9, .35, 2.2).castShadow = true; part(g, CONE4, wd, 0, .15, 1.3, .45, .5, .45, Math.PI / 2, Math.PI / 4);
+  part(g, CYL, mat('#5a4030'), 0, 1.2, 0, .04, 2, .04); part(g, BOX, mat('#f4efe4', { side: THREE.DoubleSide }), 0, 1.35, .25, .02, 1.3, .9).castShadow = true;
+  FLOATS.push({ o: g, y0: -.45, ph: Math.random() * 6, amp: .06, roll: .06 });
+}
+function lighthouse(t) {
+  const g = new THREE.Group(); g.position.set(t.x, t.y, t.z); W.add(g); const sh = o => { o.castShadow = o.receiveShadow = true; return o; };
+  sh(part(g, CYL, mat('#ffffff', { map: TX.stone, flatShading: false }), 0, .25, 0, 1, .5, 1));
+  for (let k = 0; k < 4; k++) sh(part(g, CYL, mat(k % 2 ? '#d8402a' : '#f4f0e8', { flatShading: false }), 0, .5 + k + .5, 0, .72 - k * .07, 1, .72 - k * .07));
+  sh(part(g, CYL, mat('#3a3a40'), 0, 4.6, 0, .62, .2, .62)); part(g, SPH, glowM('#fff2b0', 3), 0, 5.05, 0, .32, .36, .32); sh(part(g, CONE, mat('#d8402a'), 0, 5.75, 0, .55, .7, .55));
+}
 function scenery() {
   const id = MAP.theme, rocks = scatter(45, 21, 2.4, 2, -1.2);
   inst(DOD, mat(TH.rock, { roughness: .9 }), rocks.map(t => ({ x: t.x, y: t.y + .1, z: t.z, s: .35 + t.r * .9, sy: .3 + t.r * .6, ry: t.r * 6, rx: t.r * 2 })));
-  if (id === 'grass' || id === 'desert') { const tf = scatter(id === 'grass' ? 1600 : 500, 22, 1.9, 1.5, -1.5); const cols = id === 'grass' ? ['#6aae3a', '#8ac44a', '#5a9a30', '#7ab842'] : ['#c8a050', '#b89040', '#d8b060'];
-    inst(CONE4, mat('#ffffff'), tf.map(t => ({ x: t.x, y: t.y, z: t.z, s: .12 + t.r * .08, sy: .3 + t.r * .35, ry: t.r * 6, rz: (t.r - .5) * .4, c: cols[(t.r * cols.length) | 0] })), false); }
   if (id === 'grass') {
-    const trees = scatter(80, 23, 3.6, 3), tk = [], bl = [];
-    for (const t of trees) { const s = .36 + t.r * .3, cc = ['#4f9a34', '#5eaa3c', '#3f8a2e', '#6ab040'][(t.r * 4) | 0]; tk.push({ x: t.x, y: t.y, z: t.z, s, sy: s }); for (let k = 0; k < 3; k++) { const a = k * 2.1 + t.r * 6; bl.push({ x: t.x + Math.cos(a) * 1.1 * s, y: t.y + (3.4 + (k % 2) * .8) * s, z: t.z + Math.sin(a) * 1.1 * s, s: (1.5 + hash(k, t.x) * .6) * s, ry: a, c: cc }); } bl.push({ x: t.x, y: t.y + 4.6 * s, z: t.z, s: 1.6 * s, c: cc }); }
-    const tg = new THREE.CylinderGeometry(.16, .28, 4, 7); tg.translate(0, 2, 0); inst(tg, mat('#7a5a3a'), tk); inst(BLOBG, mat('#ffffff', { vertexColors: true, flatShading: false, roughness: .9 }), bl);
-    const bu = scatter(45, 24, 2.3, 2); inst(BLOBG, mat('#ffffff', { vertexColors: true, flatShading: false, roughness: .9 }), bu.map(t => ({ x: t.x, y: t.y + .3, z: t.z, s: .5 + t.r * .4, sy: .4 + t.r * .3, c: t.r > .5 ? '#4a8a30' : '#5a9a38' })));
-    const fl = scatter(320, 25, 2, 1.6); inst(SPH, mat('#ffffff', { flatShading: false }), fl.map(t => ({ x: t.x, y: t.y + .12, z: t.z, s: .09, c: ['#ffffff', '#ffd84a', '#ff7aa8', '#b88aff', '#ff6a4a'][(t.r * 5) | 0] })), false);
+    sGrass(1600, 22, ['#6aae3a', '#8ac44a', '#5a9a30', '#7ab842']); sBlobTrees(80, 23, ['#4f9a34', '#5eaa3c', '#3f8a2e', '#6ab040']);
+    sBushes(45, 24, ['#4a8a30', '#5a9a38']); sDots(320, 25, ['#ffffff', '#ffd84a', '#ff7aa8', '#b88aff', '#ff6a4a']);
+  } else if (id === 'beach') {
+    sGrass(500, 22, ['#9ab84a', '#b8c060', '#8aa840']); sPalms(26, 36); sBushes(30, 35, ['#6a9a3a', '#7aaa44']); sDots(90, 37, ['#ff8a6a', '#ffd0b0', '#f8f0e0'], .1, .04);
+    const lh = scatter(1, 38, 5, 4, -1.2)[0]; if (lh) lighthouse(lh);
+    for (let k = 0; k < 9; k++) { const a = k / 9 * 6.283 + .3, x = Math.cos(a) * (HX + 4.5), z = Math.sin(a) * (HZ + 4); if (islandD(x, z) > 2) boat(x, z, a + Math.PI / 2 + (hash(k, 3) - .5)); }
+  } else if (id === 'autumn') {
+    sGrass(1000, 22, ['#c8a040', '#b89038', '#a88a3a', '#d0b050']); sBlobTrees(85, 23, ['#d8682a', '#e89a2a', '#c8442a', '#e8b83a', '#b85a2a'], '#6a4a30'); sBushes(40, 24, ['#c86a2a', '#a8582a', '#d89a3a']);
+    const lf = scatter(500, 26, 1.8, 1.4); inst(BOX, mat('#ffffff'), lf.map(t => ({ x: t.x, y: t.y + .03, z: t.z, sx: .18, sy: .02, sz: .12, ry: t.r * 6, c: pickC(t.r, ['#e86a2a', '#f0a030', '#c8402a', '#e8c040']) })), false);
+    const pk = scatter(16, 27, 2.6, 2.2); inst(SPH, mat('#e8781a', { flatShading: false }), pk.map(t => ({ x: t.x, y: t.y + .2, z: t.z, s: .3, sy: .22 })));
+    const ms = scatter(30, 28, 2.2, 1.8); inst(CYL, mat('#f0e8d8'), ms.map(t => ({ x: t.x, y: t.y + .1, z: t.z, sx: .05, sy: .2, sz: .05 })), false); inst(SPH, mat('#d83a2a', { flatShading: false }), ms.map(t => ({ x: t.x, y: t.y + .22, z: t.z, s: .13, sy: .07 })), false);
   } else if (id === 'desert') {
+    sGrass(500, 22, ['#c8a050', '#b89040', '#d8b060']);
     const ca = scatter(50, 33, 3.4, 2.8), cm = mat('#5f9a45'), tr = [], ar = [];
     for (const t of ca) { const s = .45 + t.r * .4; tr.push({ x: t.x, y: t.y + 1.3 * s, z: t.z, sx: .28 * s, sy: 2.6 * s, sz: .28 * s }); for (const sd of [-1, 1]) if (hash(t.x, sd) > .3) { const a = t.r * 6; ar.push({ x: t.x + Math.cos(a) * sd * .5 * s, y: t.y + (1.2 + hash(sd, t.z)) * s, z: t.z + Math.sin(a) * sd * .5 * s, sx: .2 * s, sy: .9 * s, sz: .2 * s, ry: a }); } }
     const cg = new THREE.CapsuleGeometry(1, 1, 4, 8); cg.scale(1, .5, 1); inst(cg, cm, tr); inst(cg, cm, ar);
     const me = scatter(14, 34, 5, 3.5, -3); inst(new THREE.CylinderGeometry(1, 1.25, 1, 7), mat('#c07a4a'), me.map(t => ({ x: t.x, y: t.y + 1, z: t.z, s: 1.2 + t.r * 1.4, sy: 1.6 + t.r * 2.4, ry: t.r * 6 })));
-    const bu = scatter(40, 35, 2.3, 2); inst(BLOBG, mat('#ffffff', { vertexColors: true, flatShading: false }), bu.map(t => ({ x: t.x, y: t.y + .2, z: t.z, s: .4 + t.r * .3, sy: .3, c: '#9a8a48' })));
-    const pa = scatter(10, 36, 4, 3.5); const tg = new THREE.CylinderGeometry(.11, .17, 3.2, 6); tg.translate(0, 1.6, 0); inst(tg, mat('#8a6a48'), pa.map(t => ({ x: t.x, y: t.y, z: t.z, rz: (t.r - .5) * .3 })));
-    const lv = []; pa.forEach(t => { for (let k = 0; k < 6; k++) lv.push({ x: t.x - 3.2 * Math.sin((t.r - .5) * .3), y: t.y + 3.15, z: t.z, ry: k / 6 * 6.283 + t.r, rx: .55, s: 1, sx: .3, sy: .04, sz: 1.5, c: k % 2 ? '#4a9a3a' : '#5aaa42' }); });
-    const lg = new THREE.BoxGeometry(1, 1, 1); lg.translate(0, 0, .5); inst(lg, mat('#ffffff'), lv);
-  } else {
-    const pines = scatter(110, 43, 3.4, 2.8), tk = [], cg = [], cs = [];
-    for (const t of pines) { const s = .42 + t.r * .4; tk.push({ x: t.x, y: t.y, z: t.z, s }); for (let k = 0; k < 3; k++) { cg.push({ x: t.x, y: t.y + (1.3 + k * 1.25) * s, z: t.z, s: s * (1.8 - k * .45), sy: s * 1.7, ry: t.r * 6 }); cs.push({ x: t.x, y: t.y + (1.62 + k * 1.25) * s, z: t.z, s: s * (1.45 - k * .38), sy: s * 1.1, ry: t.r * 6 + .3 }); } }
-    const tg = new THREE.CylinderGeometry(.14, .24, 1.8, 6); tg.translate(0, .9, 0); inst(tg, mat('#5a4030'), tk);
-    const cn = new THREE.ConeGeometry(1, 1, 8); cn.translate(0, .5, 0); inst(cn, mat('#2a5a46'), cg); inst(cn, mat('#f6faff', { roughness: .6 }), cs);
-    const mo = scatter(40, 44, 2.3, 2); inst(BLOBG, mat('#ffffff', { vertexColors: true, flatShading: false, roughness: .6 }), mo.map(t => ({ x: t.x, y: t.y, z: t.z, s: .7 + t.r * .7, sy: .35 + t.r * .3, c: '#f4f8ff' })));
-    const ic = scatter(18, 45, 3, 2.5); inst(OCT, new THREE.MeshStandardMaterial({ color: '#bfefff', emissive: '#3ab8ff', emissiveIntensity: .5, roughness: .1, envMap: ENV, flatShading: true }), ic.map(t => ({ x: t.x, y: t.y + .5, z: t.z, sx: .35, sy: 1 + t.r, sz: .35, rz: (t.r - .5) * .6, ry: t.r * 6 })));
+    sBushes(40, 35, ['#9a8a48'], .7); sPalms(10, 36);
+  } else if (id === 'swamp') {
+    sGrass(900, 22, ['#5a7a32', '#4a6a2a', '#6a8a3a']); sDeadTrees(45, 51, '#3a3228'); sBlobTrees(25, 23, ['#3a5a2a', '#4a6a30'], '#4a3a28');
+    const rd = scatter(260, 52, 2, 1.6, -.6); inst(CONE, mat('#6a7a3a'), rd.map(t => ({ x: t.x, y: t.y, z: t.z, sx: .04, sy: .9 + t.r * .6, sz: .04, rz: (t.r - .5) * .3 })), false);
+    const gm = scatter(40, 53, 2.2, 1.8); inst(SPH, glowM('#5affc8', 1.6), gm.map(t => ({ x: t.x, y: t.y + .15, z: t.z, s: .1 + t.r * .08, sy: .06 })), false);
+    addFire(scatter(7, 54, 3, 2.5), 'gas');
+  } else if (id === 'mountain') {
+    sGrass(700, 22, ['#6a9a3a', '#7aaa42', '#5a8a32']); sPines(120, 43, '#2a5a3a', false);
+    const bd = scatter(30, 61, 3, 2.5); inst(DOD, mat('#8a8a86', { roughness: .9 }), bd.map(t => ({ x: t.x, y: t.y + .4, z: t.z, s: 1 + t.r * 1.4, sy: .8 + t.r, ry: t.r * 6 })));
+    sDots(150, 25, ['#ffffff', '#b8a0ff', '#ffd84a']);
+  } else if (id === 'battle') {
+    sGrass(600, 22, ['#8a8a4a', '#7a7a40', '#9a9050']);
+    const crM = new THREE.MeshBasicMaterial({ map: SCORCH, transparent: true, depthWrite: false, opacity: .75, polygonOffset: true, polygonOffsetFactor: -3 });
+    for (const t of scatter(18, 71, 2.6, 2.4)) { const m = new THREE.Mesh(BLOBP, crM); m.position.set(t.x, t.y + .03, t.z); m.scale.setScalar(2 + t.r * 2.5); W.add(m); }
+    const stk = [], bar = []; for (const t of scatter(14, 72, 3, 2.6)) { const a = t.r * 6; for (let k = -2; k <= 2; k++) stk.push({ x: t.x + Math.cos(a) * k * .4, y: t.y + .5, z: t.z + Math.sin(a) * k * .4, sx: .07, sy: 1.3, sz: .07, rz: .5, ry: a + (k % 2) * .4 }); bar.push({ x: t.x, y: t.y + .45, z: t.z, sx: .05, sy: 2, sz: .05, rz: Math.PI / 2, ry: -a }); }
+    inst(CONE, mat('#7a5a3a'), stk); inst(CYL, mat('#6a4a2e'), bar);
+    const tn = scatter(6, 73, 4, 3.5); inst(CONE4, mat('#d8c8a0'), tn.map(t => ({ x: t.x, y: t.y + .9, z: t.z, s: 1.3, sy: 1.8, ry: t.r * 6 })));
+    inst(CYL, mat('#5a4030'), tn.map(t => ({ x: t.x + 1.4, y: t.y + 1.4, z: t.z, sx: .04, sy: 2.8, sz: .04 }))); inst(BOX, mat('#a82a2a', { side: THREE.DoubleSide }), tn.map(t => ({ x: t.x + 1.75, y: t.y + 2.45, z: t.z, sx: .7, sy: .5, sz: .03 })));
+    const sw = scatter(40, 74, 2.2, 1.8), swM = mat('#b8bcc4', { metalness: .7, roughness: .35, envMap: ENV });
+    inst(BOX, swM, sw.map(t => ({ x: t.x, y: t.y + .35, z: t.z, sx: .06, sy: .9, sz: .02, rz: (t.r - .5) * .5, ry: t.r * 6 })), false); inst(BOX, mat('#5a3a22'), sw.map(t => ({ x: t.x + Math.sin(-(t.r - .5) * .5) * .45, y: t.y + .78, z: t.z, sx: .3, sy: .05, sz: .05, rz: (t.r - .5) * .5, ry: t.r * 6 })), false);
+    const sd = scatter(20, 76, 2.2, 1.8); inst(CYL, mat('#ffffff'), sd.map(t => ({ x: t.x, y: t.y + .05, z: t.z, sx: .35, sy: .05, sz: .35, rx: (t.r - .5) * .3, c: t.r > .5 ? '#8a2a2a' : '#2a4a8a' })), false);
+    const cf = scatter(5, 75, 3, 2.5); inst(CYL, mat('#4a3020'), cf.flatMap(t => [0, 1, 2].map(k => ({ x: t.x, y: t.y + .1, z: t.z, sx: .07, sy: .8, sz: .07, rz: Math.PI / 2, ry: k * 1.05 })))); inst(DOD, mat('#6a6460'), cf.flatMap(t => [0, 1, 2, 3, 4, 5].map(k => ({ x: t.x + Math.cos(k) * .45, y: t.y + .05, z: t.z + Math.sin(k) * .45, s: .13 }))));
+    addFire(cf, 'fire'); addFire(scatter(3, 77, 3, 2.5), 'smoke');
+  } else if (id === 'snow') {
+    sPines(110, 43, '#2a5a46', true); sBushes(40, 44, ['#f4f8ff'], .6); sCrystals(18, 45, '#bfefff', '#3ab8ff', .5);
+  } else if (id === 'volcano') {
+    sGrass(200, 22, ['#4a3a30', '#5a4434']); sDeadTrees(40, 81, '#1e1a18');
+    const ob = scatter(40, 82, 2.6, 2.2); inst(OCT, mat('#1a1620', { roughness: .25, metalness: .3, envMap: ENV }), ob.map(t => ({ x: t.x, y: t.y + .4, z: t.z, sx: .3 + t.r * .3, sy: .8 + t.r * 1.4, sz: .3 + t.r * .3, rz: (t.r - .5) * .5, ry: t.r * 6 })));
+    const em = scatter(120, 83, 2, 1.6); inst(DOD, glowM('#ff5a10', 1.8), em.map(t => ({ x: t.x, y: t.y + .05, z: t.z, s: .08 + t.r * .1 })), false);
+    const lp = scatter(8, 84, 3.2, 3); inst(CYL, glowM('#ff6a1a', 1.4), lp.map(t => ({ x: t.x, y: t.y + .02, z: t.z, sx: .9 + t.r * .8, sy: .05, sz: .7 + t.r * .6 })), false); addFire(lp, 'vent');
+  } else if (id === 'rift') {
+    sCrystals(60, 91, '#d8b0ff', '#a040ff', .9); sDeadTrees(30, 92, '#241a30'); sDots(150, 25, null, .06, .1, glowM('#b070ff', 1.5));
+    for (const t of scatter(12, 93, 3, 2.5)) { const g = new THREE.Group(); part(g, DOD, mat('#4a4060'), 0, 0, 0, .6 + t.r * .6, .5 + t.r * .4, .6 + t.r * .5, t.r * 3, t.r * 2); part(g, OCT, glowM('#c070ff', 2), 0, -.8, 0, .12, .3, .12); g.position.set(t.x, t.y + 2.5 + t.r * 2, t.z); W.add(g); FLOATS.push({ o: g, y0: g.position.y, ph: t.r * 6, amp: .35, spin: .3 }); }
+    const rp = scatter(8, 94, 3.5, 3); inst(BOX, mat('#3a3050'), rp.map(t => ({ x: t.x, y: t.y + 1.2, z: t.z, sx: .5, sy: 2.4, sz: .5, ry: t.r * 6 })));
+    inst(BOX, glowM('#c070ff', 2.2), rp.flatMap(t => [.7, 1.6].map(h => ({ x: t.x, y: t.y + h, z: t.z, sx: .52, sy: .1, sz: .52, ry: t.r * 6 }))), false); addFire(rp.map(t => ({ x: t.x, y: t.y + 2.4, z: t.z })), 'rift');
   }
 }
 function buildCastle() {
@@ -333,14 +457,26 @@ function makeEnemy(type) {
       part(b, SPH, sk, 0, 1.45, 0, .78, .78, .66); part(b, SPH, mat('#8aa6b6'), 0, 1.3, .3, .55, .55, .45); part(b, CYL, lt, 0, .86, 0, .62, .32, .55); part(b, SPH, sk, 0, 2.15, .32, .34, .3, .32);
       for (const s of [-1, 1]) { part(b, CONE, mat('#f0e8d0'), s * .12, 2.02, .6, .05, .2, .05, -.4); part(b, SPH, eye('#ffaa1a'), s * .12, 2.2, .6, .05, .05, .03); legs.push(limb(b, s * .32, .78, 0, .3, .62, .34, sk)); }
       const a = limb(b, .92, 1.85, .1, .26, 1.05, .26, sk); part(a, CYL, lt, 0, -1.1, .3, .14, 1.3, .14, 1.0); arms.push(a, limb(b, -.92, 1.85, .1, .26, 1, .26, sk)); break; }
-    case 'golem': { const rk = mat('#857d76', { roughness: .95 }), co = glowM('#ff7a1a', 2.6);
+    case 'skeleton': { const bn = mat('#e6dfcc'), am = mat('#5c6270', { metalness: .6, roughness: .4, envMap: ENV }), st = mat('#c8ccd4', { metalness: .8, roughness: .3, envMap: ENV });
+      part(b, BOX, am, 0, 1.08, 0, .5, .5, .32); part(b, CYL, bn, 0, .76, 0, .06, .3, .06); part(b, BOX, bn, 0, .6, 0, .34, .1, .2);
+      part(b, SPH, bn, 0, 1.55, .02, .24, .26, .24); part(b, BOX, bn, 0, 1.4, .09, .16, .09, .14); part(b, SPH, am, 0, 1.64, 0, .27, .2, .27);
+      for (const s of [-1, 1]) { part(b, SPH, eye('#ff3a2a'), s * .08, 1.56, .2, .045, .045, .03); legs.push(limb(b, s * .13, .56, 0, .09, .52, .09, bn)); part(b, SPH, am, s * .32, 1.28, 0, .14, .12, .14); }
+      const a = limb(b, .34, 1.25, 0, .08, .5, .08, bn); part(a, BOX, st, 0, -.5, .4, .06, .05, .9); part(a, BOX, mat('#5a3a22'), 0, -.5, 0, .22, .05, .05);
+      const sa = limb(b, -.34, 1.25, 0, .08, .48, .08, bn); part(sa, CYL, mat('#6a3a2a'), 0, -.36, .14, .3, .05, .3, Math.PI / 2); part(sa, SPH, am, 0, -.36, .18, .08, .08, .04); arms.push(a, sa); break; }
+    case 'wraith': { const cl = mat('#2e2a44'), dk = mat('#14121e'), gl = glowM('#5af0ff', 2.6);
+      part(b, CONE, cl, 0, 0, 0, .42, 1.3, .42, Math.PI); part(b, SPH, cl, 0, .62, 0, .3, .3, .3); part(b, SPH, dk, 0, .6, .12, .21, .21, .16);
+      for (const s of [-1, 1]) { part(b, SPH, gl, s * .07, .64, .26, .045, .03, .02); arms.push(limb(b, s * .34, .45, .05, .08, .55, .08, cl)); }
+      part(b, CONE, cl, 0, -.85, -.15, .15, .6, .15, Math.PI + .3); break; }
+    case 'golem': case 'lord': { const L = type === 'lord', rk = mat(L ? '#2c2438' : '#857d76', { roughness: L ? .5 : .95, metalness: L ? .3 : 0 }), co = glowM(L ? '#b44aff' : '#ff7a1a', 2.6);
       part(b, DOD, rk, 0, 2.3, 0, 1.25, 1.1, 1); part(b, ICO, co, 0, 2.35, .72, .32, .32, .32); part(b, DOD, rk, 0, 3.55, .15, .55, .5, .5);
-      for (const s of [-1, 1]) { part(b, SPH, eye('#ffb04a'), s * .2, 3.6, .58, .08, .06, .04); const a = limb(b, s * 1.35, 3, 0, .5, 1.5, .5, rk); part(a, DOD, rk, 0, -1.65, .1, .6, .6, .6); arms.push(a); legs.push(limb(b, s * .5, 1.35, 0, .55, 1.3, .6, rk)); }
+      for (const s of [-1, 1]) { part(b, SPH, eye(L ? '#e8b0ff' : '#ffb04a'), s * .2, 3.6, .58, .08, .06, .04); const a = limb(b, s * 1.35, 3, 0, .5, 1.5, .5, rk); part(a, DOD, rk, 0, -1.65, .1, .6, .6, .6); arms.push(a); legs.push(limb(b, s * .5, 1.35, 0, .55, 1.3, .6, rk)); }
+      if (L) { for (let k = 0; k < 5; k++) part(b, CONE, glowM('#c870ff', 2), (k - 2) * .2, 4.15 - Math.abs(k - 2) * .08, .1, .07, .45, .07); for (const s of [-1, 1]) { part(b, CONE, rk, s * .45, 3.9, 0, .12, .7, .12, 0, 0, -s * .6); part(b, OCT, co, s * 1.15, 3.55, 0, .25, .5, .25); } }
       break; }
   }
   b.traverse(o => { if (o.isMesh) o.castShadow = false; });
-  const bl = new THREE.Mesh(BLOBP, BLOBM); bl.scale.setScalar(type === 'golem' ? 3.2 : type === 'troll' ? 2.2 : 1.4); bl.position.y = .03; g.add(bl);
-  const ice = new THREE.Mesh(ICEG, ICEM); ice.position.y = .05; ice.visible = false; ice.scale.setScalar(type === 'golem' ? 2.6 : type === 'troll' ? 1.8 : 1); g.add(ice);
+  const big = T.boss ? 1 : type === 'troll' ? .5 : 0;
+  const bl = new THREE.Mesh(BLOBP, BLOBM); bl.scale.setScalar(big === 1 ? 3.2 : big ? 2.2 : 1.4); bl.position.y = .03; g.add(bl);
+  const ice = new THREE.Mesh(ICEG, ICEM); ice.position.y = .05; ice.visible = false; ice.scale.setScalar(big === 1 ? 2.6 : big ? 1.8 : 1); g.add(ice);
   g.scale.setScalar(T.sz); return { g, b, legs, arms, wings, ice, blob: bl };
 }
 
@@ -350,23 +486,25 @@ const FX = [];
 function newGame(mi) {
   for (const e of (G ? G.enemies : [])) W.remove(e.m.g);
   buildWorld(mi); spark.clear(); smoke.clear(); FX.forEach(f => f.kill && f.kill()); FX.length = 0;
-  G = { mi, gold: MAP.gold, lives: 20, wave: 0, waves: MAP.waves, q: [], waveT: 0, nextIn: 0, phase: 'ready', speed: 1, paused: false, enemies: [], towers: [], projs: [], floats: [], kills: 0, cd: { meteor: 0, bolt: 0 }, hurt: 0, shake: 0, built: 0, over: false, bossOn: false };
+  G = { mi, gold: MAP.gold, lives: 20, wave: 0, waves: stageWaves(mi), q: [], waveT: 0, nextIn: 0, phase: 'ready', speed: 1, paused: false, enemies: [], towers: [], projs: [], floats: [], kills: 0, cd: { meteor: 0, bolt: 0 }, hurt: 0, shake: 0, built: 0, over: false, bossOn: false };
   sel = null; armed = null; spellMode = null; renderRadial();
 }
 const CDMAX = { meteor: 50, bolt: 30 };
-function waveText(wi) { const cnt = {}; for (const [t, n] of WAVES[G.waves[wi]]) cnt[t] = (cnt[t] || 0) + n; return Object.entries(cnt).map(([t, n]) => ENEMIES[t].n + ' ' + n).join(', '); }
+function waveText(wi) { const cnt = {}; for (const [t, n] of G.waves[wi]) cnt[t] = (cnt[t] || 0) + n; return Object.entries(cnt).map(([t, n]) => ENEMIES[t].n + ' ' + n).join(', '); }
 function startWave() {
   if (!G || G.wave >= G.waves.length || G.phase === 'wave' || G.over) return;
   if (G.phase === 'wait' && G.nextIn > 1) { const b = Math.ceil(G.nextIn); G.gold += b; floatText(castlePos.x, 4, castlePos.z, '+' + b + ' 조기 호출', '#f2c75c'); }
   if (G.wave > 0) { const wb = 20 + G.wave * 4; G.gold += wb; floatText(castlePos.x, 5, castlePos.z, '+' + wb + ' 웨이브 보상', '#f2c75c'); }
-  const tpl = WAVES[G.waves[G.wave]]; G.wave++; G.q = []; for (const [t, n, gap, dl] of tpl) for (let i = 0; i < n; i++) G.q.push({ t: dl + i * gap, type: t }); G.q.sort((a, b) => a.t - b.t);
-  G.waveT = 0; G.phase = 'wave'; const boss = tpl.some(x => x[0] === 'golem'); banner('웨이브 ' + G.wave, boss ? '보스 출현: 바위 골렘' : G.wave === G.waves.length ? '마지막 웨이브' : waveText(G.wave - 1)); sfx('horn');
+  const tpl = G.waves[G.wave]; G.wave++; G.q = []; for (const [t, n, gap, dl] of tpl) for (let i = 0; i < n; i++) G.q.push({ t: dl + i * gap, type: t }); G.q.sort((a, b) => a.t - b.t);
+  G.waveT = 0; G.phase = 'wave'; const boss = tpl.filter(x => ENEMIES[x[0]].boss).map(x => ENEMIES[x[0]].n); banner('웨이브 ' + G.wave, boss.length ? '보스 출현: ' + [...new Set(boss)].join(', ') : waveText(G.wave - 1)); sfx('horn');
 }
-function spawn(type) {
-  const T = ENEMIES[type], hp = T.hp * (T.boss ? 1 : 1 + (G.wave - 1) * .085) * MAP.hm, m = makeEnemy(type); W.add(m.g);
+function spawn(type, o) {
+  const T = ENEMIES[type], hp = T.hp * (T.boss ? 1 + (MAP.hm - 1) * .6 : (1 + (G.wave - 1) * .085) * MAP.hm), m = makeEnemy(type); W.add(m.g);
   const e = { type, T, hp, max: hp, d: 0, off: T.boss ? 0 : rnd(-.75, .75), slowT: 0, slowF: 0, m, alive: true, dead: 0, ph: rnd(0, 6), healT: 2 + rnd(0, 1), pos: new V3(), yaw: 0, hitT: 0, stompT: 2 };
-  e.yaw = pathAt(0, e.off, e.pos); m.g.position.copy(e.pos); m.g.rotation.y = e.yaw; G.enemies.push(e);
-  if (T.boss) { G.bossOn = true; G.shake = .5; sfx('boom'); }
+  if (o) { e.hp = o.hp; e.max = o.max; e.d = o.d; e.off = o.off; e.slowT = o.slowT || 0; e.slowF = o.slowF || 0; }
+  e.yaw = pathAt(e.d, e.off, e.pos); m.g.position.copy(e.pos); m.g.rotation.y = e.yaw; G.enemies.push(e);
+  if (o) return;
+  if (T.boss) { G.shake = .5; sfx('roar'); }
   _v.copy(e.pos).setY(1.2); burst(_v, 8, '#c070ff', 2, .35, .5, 0, 1);
 }
 function damage(e, amt, dt) {
@@ -375,7 +513,7 @@ function damage(e, amt, dt) {
 }
 function kill(e) {
   e.alive = false; e.dead = .4; G.gold += e.T.g; G.kills++; const p = _v.copy(e.pos).setY(e.pos.y + (e.T.fly ? 2.2 : 1) * e.T.sz);
-  floatText(p.x, p.y + .8, p.z, '+' + e.T.g, '#ffd84a'); burst(p, 14, e.type === 'golem' ? '#ff8a2a' : '#ffe08a', 3, .35, .6); puff(p, 6, e.type === 'golem' ? '#8a8078' : '#d8d0c4', .9, .8);
+  floatText(p.x, p.y + .8, p.z, '+' + e.T.g, '#ffd84a'); burst(p, 14, e.T.boss ? '#ff8a2a' : '#ffe08a', 3, .35, .6); puff(p, 6, e.T.boss ? '#8a8078' : '#d8d0c4', .9, .8);
   sfx(e.T.boss ? 'boom' : 'pop'); if (e.T.boss) { G.shake = 1; burst(p, 80, '#ffb04a', 7, .5, 1.4); }
 }
 function enemyUpdate(e, dt) {
@@ -386,20 +524,20 @@ function enemyUpdate(e, dt) {
   if (T.heal) { e.healT -= dt; if (e.healT <= 0) { e.healT = 3; let any = false; for (const o of G.enemies) if (o.alive && o !== e && o.pos.distanceToSquared(e.pos) < 10 && o.hp < o.max) { o.hp = Math.min(o.max, o.hp + o.max * .12); any = true; _v.copy(o.pos).setY(1.4); burst(_v, 6, '#6aff5a', 1, .3, .6, -1, 1); } if (any) { _v.copy(e.pos).setY(1.8); burst(_v, 10, '#6aff5a', 1.5, .4, .7, -1, 1); } } }
   const sp = T.sp * (1 - e.slowF); e.d += sp * dt;
   if (e.d >= PATH.len) { G.lives = Math.max(0, G.lives - T.lc); G.hurt = 1; G.shake = Math.max(G.shake, .4); sfx('leak'); W.remove(m.g); if (G.lives <= 0) lose(); return false; }
-  const yaw = pathAt(e.d, e.off, e.pos); if (T.fly) e.pos.y = 2.1 + Math.sin(e.ph * 2) * .2;
+  const yaw = pathAt(e.d, e.off, e.pos); if (T.fly) e.pos.y = (T.fh || 2.1) + Math.sin(e.ph * 2) * .2;
   e.yaw += angD(yaw, e.yaw) * Math.min(1, dt * 8); m.g.position.copy(e.pos); m.g.rotation.y = e.yaw;
   if (T.fly) { m.blob.position.y = (PATH_Y - e.pos.y + .05) / T.sz; m.blob.material.opacity = .5; }
   e.ph += dt * sp * (T.fly ? 3.5 : 3.2); const s = Math.sin(e.ph * 2);
   m.legs.forEach((l, i) => l.rotation.x = s * .7 * (i % 2 ? -1 : 1) * (e.type === 'wolf' && i > 1 ? -1 : 1));
   m.arms.forEach((a, i) => a.rotation.x = -s * .5 * (i % 2 ? -1 : 1));
   m.wings.forEach((w, i) => w.rotation.z = Math.sin(e.ph * 4) * .8 * (i ? -1 : 1));
-  m.b.position.y = Math.abs(Math.sin(e.ph * 2)) * (e.type === 'golem' ? .12 : .08);
-  if (e.type === 'shaman') m.b.rotation.z = s * .05;
+  m.b.position.y = Math.abs(Math.sin(e.ph * 2)) * (T.boss ? .12 : .08);
+  if (e.type === 'shaman' || e.type === 'wraith') m.b.rotation.z = s * .06;
   if (T.boss) { e.stompT -= dt; if (e.stompT <= 0) { e.stompT = 1.6; G.shake = Math.max(G.shake, .18); puff(e.pos, 6, '#b8a890', 1.4, .9, 2); } }
   if (e.hitT > 0) e.hitT -= dt; m.b.scale.setScalar(1 + Math.max(0, e.hitT) * 1.2);
   return true;
 }
-function predict(e, t, out) { const sp = e.T.sp * (1 - e.slowF); pathAt(e.d + sp * t, e.off, out); if (e.T.fly) out.y = 2.1; return out; }
+function predict(e, t, out) { const sp = e.T.sp * (1 - e.slowF); pathAt(e.d + sp * t, e.off, out); if (e.T.fly) out.y = e.T.fh || 2.1; return out; }
 
 /* ---------- 탑 ---------- */
 function build(pad, type) {
@@ -512,7 +650,8 @@ function sim(dt) {
 function floatText(x, y, z, s, col) { if (G) G.floats.push({ x, y, z, s, col, t: 0 }); }
 function stars() { return G.lives >= 18 ? 3 : G.lives >= 10 ? 2 : 1; }
 function win() {
-  if (G.over) return; G.over = true; const s = stars(), id = MAP.id; if ((SV.stars[id] || 0) < s) SV.stars[id] = s; persist(); sfx('win');
+  if (G.over) return; G.over = true; const s = stars(), id = MAP.id; G.newUnlock = G.mi + 1 < STAGES.length && !unlocked(G.mi + 1); if ((SV.stars[id] || 0) < s) SV.stars[id] = s; persist(); sfx('win');
+  const sv = loadSave(); if (sv && sv.si === G.mi) clearSave();
   for (let i = 0; i < 6; i++) setTimeout(() => { _v.set(castlePos.x + rnd(-4, 4), rnd(6, 10), castlePos.z + rnd(-4, 4)); _c.setHSL(Math.random(), .9, .6); burst(_v, 40, '#' + _c.getHexString(), 6, .45, 1.4, 4); sfx('pop'); }, i * 250);
   setTimeout(() => showResult(true), 1600);
 }
@@ -522,12 +661,12 @@ function lose() { if (G.over) return; G.over = true; sfx('lose'); setTimeout(() 
 const camT = new V3(), OFF = new V3(0, 30, 21); let zoom = 1, zoomMax = 1.3, zoomMin = .5;
 function fitZoom() { const need = 50 / (2 * Math.tan(20 * Math.PI / 180) * OFF.length() * cam.aspect), needV = 36 / (2 * Math.tan(20 * Math.PI / 180) * OFF.length() * 1.25); zoomMax = clamp(Math.max(1.4, need * 1.25, needV * 1.15), 1.4, 2.8); zoom = clamp(Math.max(zoom, Math.min(need, zoomMax)), zoomMin, zoomMax); }
 function camUpdate(dt, t) {
-  if (state === 'title') { camT.set(Math.sin(t * .00006) * 8, 0, Math.cos(t * .00004) * 3); }
+  const scv = R.domElement.height / (2 * Math.tan(cam.fov * Math.PI / 360)); spark.mat.uniforms.sc.value = smoke.mat.uniforms.sc.value = scv;
+  if (state === 'title') { const a = t * .00005, r = cam.aspect < 1 ? 52 : 40; cam.position.set(Math.sin(a) * r, r * .72, Math.cos(a) * r); cam.lookAt(0, -3, 0); return; }
   const lim = (zoomMax - zoom) / (zoomMax - zoomMin); camT.x = clamp(camT.x, -14 * lim - 2, 14 * lim + 2); camT.z = clamp(camT.z, -9 * lim - 1, 9 * lim + 1);
   cam.position.copy(camT).addScaledVector(OFF, state === 'title' ? .85 : zoom);
   if (G && G.shake > 0) { cam.position.x += rnd(-1, 1) * G.shake * .4; cam.position.y += rnd(-1, 1) * G.shake * .4; G.shake = Math.max(0, G.shake - dt * 1.6); }
   cam.lookAt(camT);
-  const scv = R.domElement.height / (2 * Math.tan(cam.fov * Math.PI / 360)); spark.mat.uniforms.sc.value = smoke.mat.uniforms.sc.value = scv;
 }
 const ray = new THREE.Raycaster(), ndc = new THREE.Vector2(), gplane = new THREE.Plane(new V3(0, 1, 0), 0);
 function pick(x, y) { ndc.set(x / VW * 2 - 1, -y / VH * 2 + 1); ray.setFromCamera(ndc, cam); const h = ray.intersectObjects(padHits, false)[0]; const g = new V3(); ray.ray.intersectPlane(gplane, g); return { pad: h ? h.object.userData.pad : null, ground: g }; }
@@ -590,14 +729,14 @@ radial.addEventListener('click', e => { const b = e.target.closest('[data-act]')
   if (a.startsWith('b:')) build(sel, a.slice(2)); else if (a === 'up') upgrade(sel.tower); else if (a === 'sell') sell(sel.tower); });
 
 /* ---------- HUD ---------- */
-const H$ = { lives: $('#lives'), gold: $('#gold'), wn: $('#wn'), wt: $('#wt'), next: $('#nextW'), prev: $('#wprev'), spd: $('#spdB'), banner: $('#banner'), hint: $('#hint') };
+const H$ = { sn: $('#sn'), lives: $('#lives'), gold: $('#gold'), wn: $('#wn'), wt: $('#wt'), next: $('#nextW'), prev: $('#wprev'), spd: $('#spdB'), banner: $('#banner'), hint: $('#hint') };
 const setT = (el, s) => { if (el._s !== s) { el._s = s; el.innerHTML = s; } };
 let bannerT = 0;
 function banner(a, b = '') { H$.banner.innerHTML = a + (b ? `<small>${b}</small>` : ''); H$.banner.classList.add('on'); bannerT = 2.4; }
 function hudUpdate(dt) {
   if (bannerT > 0) { bannerT -= dt; if (bannerT <= 0) H$.banner.classList.remove('on'); }
   if (state !== 'play' || !G) return;
-  setT(H$.lives, String(G.lives)); setT(H$.gold, String(Math.floor(G.gold))); setT(H$.wn, String(G.wave)); setT(H$.wt, String(G.waves.length));
+  setT(H$.lives, String(G.lives)); setT(H$.gold, String(Math.floor(G.gold))); setT(H$.wn, String(G.wave)); setT(H$.wt, String(G.waves.length)); setT(H$.sn, '스테이지 ' + (G.mi + 1));
   const n = H$.next; if (G.phase === 'ready') { setT(n, '전투 시작<small>Space</small>'); n.classList.remove('hide'); setT(H$.prev, '첫 웨이브: ' + waveText(0)); }
   else if (G.phase === 'wait') { setT(n, `다음 웨이브 ${Math.ceil(G.nextIn)}초<small>지금 부르면 +${Math.ceil(G.nextIn)}골드</small>`); n.classList.remove('hide'); setT(H$.prev, '다음: ' + waveText(G.wave)); }
   else { n.classList.add('hide'); setT(H$.prev, G.phase === 'done' ? '남은 적을 모두 물리치십시오' : ''); }
@@ -610,7 +749,8 @@ function hudUpdate(dt) {
 function updSpellBtns() { if (!G) return; document.querySelectorAll('.spell').forEach(b => { const k = b.dataset.s, c = G.cd[k]; b.style.setProperty('--p', (c / CDMAX[k] * 100) + '%'); b.querySelector('.t').textContent = c > 0 ? Math.ceil(c) : ''; b.classList.toggle('act', spellMode === k); }); }
 function toggleSpell(k) { if (!G || G.cd[k] > 0) { sfx('no'); return; } spellMode = spellMode === k ? null : k; sel = null; renderRadial(); spellRing.visible = false; if (spellMode) { spellRing.material.color.set(k === 'meteor' ? '#ffb060' : '#8fd8ff'); spellRing.scale.setScalar(k === 'meteor' ? 3.6 : 5); } updSpellBtns(); }
 function toggleSpeed() { G.speed = G.speed === 1 ? 2 : 1; H$.spd.textContent = G.speed + 'x'; H$.spd.classList.toggle('on', G.speed > 1); }
-function toggleMute() { SV.mute = SV.mute ? 0 : 1; persist(); if (MG) MG.gain.value = SV.mute ? 0 : .5; $('#mw').style.opacity = SV.mute ? .2 : 1; }
+function toggleMute() { const on = !(SV.music || SV.sfx); SV.music = SV.sfx = on ? 1 : 0; persist(); applyVol(); }
+function applyVol() { if (A) { A.mus.gain.setTargetAtTime(SV.music ? MUS_VOL : 0, A.ctx.currentTime, .05); A.sfx.gain.setTargetAtTime(SV.sfx ? SFX_VOL : 0, A.ctx.currentTime, .05); } $('#mw').style.opacity = SV.music || SV.sfx ? 1 : .2; }
 document.querySelectorAll('.spell').forEach(b => b.addEventListener('click', () => { au(); if (state === 'play' && !G.paused && !G.over) toggleSpell(b.dataset.s); }));
 H$.next.addEventListener('click', () => { au(); startWave(); }); H$.spd.addEventListener('click', toggleSpeed); $('#muteB').addEventListener('click', () => { au(); toggleMute(); }); $('#pauseB').addEventListener('click', () => togglePause());
 const _sp = new V3();
@@ -625,77 +765,238 @@ function drawOverlay() {
 }
 
 /* ---------- 소리 ---------- */
-let AC = null, MG = null, NB = null; const lastS = {};
-function au() { if (AC) { if (AC.state === 'suspended') AC.resume().catch(() => { }); return; } try { AC = new (window.AudioContext || window.webkitAudioContext)(); MG = AC.createGain(); MG.gain.value = SV.mute ? 0 : .5; MG.connect(AC.destination); NB = AC.createBuffer(1, AC.sampleRate, AC.sampleRate); const d = NB.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; } catch (e) { AC = null; } }
-function tone(f0, f1, d, type = 'sine', v = .15, dl = 0) { const o = AC.createOscillator(), g = AC.createGain(), t = AC.currentTime + dl; o.type = type; o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(Math.max(20, f1), t + d); g.gain.setValueAtTime(v, t); g.gain.exponentialRampToValueAtTime(.001, t + d); o.connect(g); g.connect(MG); o.start(t); o.stop(t + d + .02); }
-function noise(d, f, type = 'lowpass', v = .3, dl = 0, q = 1) { const s = AC.createBufferSource(), fl = AC.createBiquadFilter(), g = AC.createGain(), t = AC.currentTime + dl; s.buffer = NB; fl.type = type; fl.frequency.value = f; fl.Q.value = q; g.gain.setValueAtTime(v, t); g.gain.exponentialRampToValueAtTime(.001, t + d); s.connect(fl); fl.connect(g); g.connect(MG); s.start(t, Math.random() * .5); s.stop(t + d + .02); }
+// 모든 소리는 WebAudio로 합성한다(음원 파일 없음). A는 지금 쓰는 오디오 그래프이고, 테스트 때는 오프라인 그래프로 바꿔 끼운다.
+const MUS_VOL = .34, SFX_VOL = .6;
+let A = null; const lastS = {};
+function makeAudio(ctx) {
+  const a = { ctx, master: ctx.createGain(), sfx: ctx.createGain(), mus: ctx.createGain(), comp: ctx.createDynamicsCompressor(), revIn: ctx.createGain(), rev: ctx.createConvolver() };
+  a.comp.threshold.value = -12; a.comp.ratio.value = 4; a.comp.attack.value = .004; a.comp.release.value = .2;
+  a.master.gain.value = 2.2; a.master.connect(a.comp); a.comp.connect(ctx.destination);
+  a.sfx.gain.value = SV.sfx ? SFX_VOL : 0; a.mus.gain.value = SV.music ? MUS_VOL : 0; a.sfx.connect(a.master); a.mus.connect(a.master);
+  a.nb = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate); const d = a.nb.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+  const len = ctx.sampleRate * 2.4 | 0, ir = ctx.createBuffer(2, len, ctx.sampleRate);
+  for (let ch = 0; ch < 2; ch++) { const b = ir.getChannelData(ch); for (let i = 0; i < len; i++) b[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 3.2); }
+  a.rev.buffer = ir; a.revIn.gain.value = .3; a.revIn.connect(a.rev); a.rev.connect(a.mus);
+  return a;
+}
+function au() { if (A) { if (A.ctx.state === 'suspended') A.ctx.resume().catch(() => { }); return; } try { A = makeAudio(new (window.AudioContext || window.webkitAudioContext)()); } catch (e) { A = null; } }
+function tone(f0, f1, d, type = 'sine', v = .15, dl = 0, out = A.sfx) { const c = A.ctx, o = c.createOscillator(), g = c.createGain(), t = c.currentTime + dl; o.type = type; o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(Math.max(20, f1), t + d); g.gain.setValueAtTime(v, t); g.gain.exponentialRampToValueAtTime(.001, t + d); o.connect(g); g.connect(out); o.start(t); o.stop(t + d + .02); }
+function noiseAt(t, d, f, type = 'lowpass', v = .3, out = A.sfx, q = 1) { const c = A.ctx, s = c.createBufferSource(), fl = c.createBiquadFilter(), g = c.createGain(); s.buffer = A.nb; fl.type = type; fl.frequency.value = f; fl.Q.value = q; g.gain.setValueAtTime(v, t); g.gain.exponentialRampToValueAtTime(.001, t + d); s.connect(fl); fl.connect(g); g.connect(out); s.start(t, Math.random() * .5); s.stop(t + d + .02); }
+function noise(d, f, type = 'lowpass', v = .3, dl = 0, q = 1) { noiseAt(A.ctx.currentTime + dl, d, f, type, v, A.sfx, q); }
 function sfx(k) {
-  if (!AC || SV.mute) return; const now = AC.currentTime; if (lastS[k] && now - lastS[k] < .05) return; lastS[k] = now;
+  if (!A || !SV.sfx) return; const now = A.ctx.currentTime; if (lastS[k] && now - lastS[k] < .05) return; lastS[k] = now;
   switch (k) {
-    case 'arrow': noise(.07, 2800, 'bandpass', .12, 0, 2); tone(900, 500, .07, 'triangle', .04); break;
+    case 'arrow': noise(.08, 2600, 'bandpass', .3, 0, 1.5); tone(900, 500, .07, 'triangle', .06); break;
     case 'cannon': noise(.45, 320, 'lowpass', .5); tone(110, 40, .35, 'sine', .35); break;
-    case 'magic': tone(500, 1300, .22, 'triangle', .07); tone(750, 1800, .18, 'sine', .04, .03); break;
+    case 'magic': tone(500, 1300, .22, 'triangle', .1); tone(750, 1800, .18, 'sine', .06, .03); break;
     case 'frost': tone(1700, 2300, .3, 'sine', .04); tone(2550, 3000, .25, 'triangle', .025, .05); noise(.25, 6000, 'highpass', .05); break;
     case 'boom': noise(.6, 220, 'lowpass', .45); tone(80, 30, .5, 'sine', .3); break;
     case 'meteor': noise(1.4, 180, 'lowpass', .9); tone(70, 22, 1.2, 'sine', .55); noise(.5, 1200, 'bandpass', .3); break;
     case 'whoosh': noise(.7, 900, 'bandpass', .25, 0, .7); break;
     case 'bolt': noise(.35, 3000, 'highpass', .45); tone(180, 60, .3, 'sawtooth', .12); break;
-    case 'pop': noise(.12, 900, 'bandpass', .18); tone(1300, 1800, .07, 'square', .03, .02); break;
+    case 'pop': noise(.12, 900, 'bandpass', .35); tone(1300, 1800, .07, 'square', .05, .02); break;
     case 'build': noise(.3, 500, 'lowpass', .35); tone(400, 600, .15, 'triangle', .1, .08); tone(800, 800, .12, 'triangle', .08, .2); break;
     case 'sell': tone(1200, 1200, .08, 'square', .05); tone(1600, 1600, .12, 'square', .05, .08); break;
     case 'leak': tone(300, 200, .25, 'square', .1); tone(300, 200, .25, 'square', .1, .28); break;
     case 'horn': tone(220, 220, .5, 'sawtooth', .07); tone(330, 330, .8, 'sawtooth', .07, .45); noise(.9, 600, 'lowpass', .05); break;
-    case 'tick': tone(1000, 1000, .04, 'triangle', .05); break;
-    case 'no': tone(200, 150, .15, 'square', .06); break;
+    case 'roar': noise(1.2, 260, 'lowpass', .5); tone(90, 45, 1.1, 'sawtooth', .16); tone(60, 35, 1.2, 'sine', .3); break;
+    case 'tick': tone(1200, 900, .05, 'triangle', .14); break;
+    case 'no': tone(200, 150, .18, 'square', .1); break;
+    case 'save': tone(880, 880, .12, 'triangle', .08); tone(1320, 1320, .25, 'triangle', .08, .1); break;
+    case 'start': tone(392, 392, .2, 'triangle', .09); tone(523, 523, .2, 'triangle', .09, .1); tone(784, 784, .45, 'triangle', .1, .2); noise(.5, 3000, 'highpass', .06, .2); break;
     case 'win': [523, 659, 784, 1046, 1318].forEach((f, i) => tone(f, f, .35, 'triangle', .1, i * .12)); break;
     case 'lose': [392, 330, 262, 196].forEach((f, i) => tone(f, f * .97, .45, 'sawtooth', .07, i * .25)); break;
   }
 }
+const SFX_LIST = ['arrow', 'cannon', 'magic', 'frost', 'boom', 'meteor', 'whoosh', 'bolt', 'pop', 'build', 'sell', 'leak', 'horn', 'roar', 'tick', 'no', 'save', 'start', 'win', 'lose'];
+
+/* 배경음악: 16분음표 단위로 미리 예약하는 시퀀서 */
+const mtof = n => 440 * Math.pow(2, (n - 69) / 12);
+function vox(type, f, t, dur, v, out, o = {}) {
+  const c = A.ctx, os = c.createOscillator(), g = c.createGain(); os.type = type; os.frequency.value = f; if (o.det) os.detune.value = o.det;
+  let n = os; if (o.cut) { const fl = c.createBiquadFilter(); fl.type = 'lowpass'; fl.frequency.value = o.cut; fl.Q.value = o.q || .7; os.connect(fl); n = fl; }
+  n.connect(g); g.connect(out); const a = o.a ?? .005;
+  g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(v, t + a);
+  if (o.pad) { g.gain.setValueAtTime(v, t + dur); g.gain.linearRampToValueAtTime(0, t + dur + o.pad); os.start(t); os.stop(t + dur + o.pad + .05); }
+  else { g.gain.setTargetAtTime(0, t + a, dur / 3); os.start(t); os.stop(t + dur * 1.6 + .05); }
+}
+function kick(t, v, out) { const c = A.ctx, o = c.createOscillator(), g = c.createGain(); o.frequency.setValueAtTime(150, t); o.frequency.exponentialRampToValueAtTime(42, t + .13); g.gain.setValueAtTime(v, t); g.gain.exponentialRampToValueAtTime(.001, t + .34); o.connect(g); g.connect(out); o.start(t); o.stop(t + .36); }
+function snare(t, v, out) { noiseAt(t, .17, 1900, 'bandpass', v, out, .7); const c = A.ctx, o = c.createOscillator(), g = c.createGain(); o.frequency.setValueAtTime(200, t); o.frequency.exponentialRampToValueAtTime(120, t + .08); g.gain.setValueAtTime(v * .5, t); g.gain.exponentialRampToValueAtTime(.001, t + .1); o.connect(g); g.connect(out); o.start(t); o.stop(t + .12); }
+const hat = (t, v, out, d = .035) => noiseAt(t, d, 8000, 'highpass', v, out);
+const tom = (t, f, v, out) => { const c = A.ctx, o = c.createOscillator(), g = c.createGain(); o.frequency.setValueAtTime(f, t); o.frequency.exponentialRampToValueAtTime(f * .6, t + .2); g.gain.setValueAtTime(v, t); g.gain.exponentialRampToValueAtTime(.001, t + .28); o.connect(g); g.connect(out); o.start(t); o.stop(t + .3); };
+// 멜로디: 마디별 [16분음표 위치, 조성 기준 반음]
+const MEL = {
+  menu: [[[0, 7], [6, 5], [8, 3], [12, 7]], [[0, 8], [8, 7]], [[0, 3], [6, 2], [8, 0], [12, 3]], [[0, 2], [8, -2]], [[0, 7], [6, 8], [8, 10], [12, 12]], [[0, 10], [8, 7]], [[0, 3], [4, 5], [8, 7], [12, 2]], [[0, -2], [8, 2]]],
+  battle: [[[0, 0], [3, 3], [6, 7], [8, 12], [12, 7]], [[0, 5], [4, 3], [6, 5], [8, 8], [12, 5]], [[0, 7], [3, 5], [6, 3], [8, 2], [12, 3]], [[0, 2], [4, 0], [8, -5]], [[0, 12], [3, 10], [6, 7], [8, 12], [10, 14], [12, 15]], [[0, 17], [4, 15], [8, 12], [12, 8]], [[0, 10], [4, 12], [8, 14], [12, 10]], [[0, 14], [6, 12], [8, 7], [12, 2]]],
+  boss: [[[0, 12], [2, 12], [4, 15], [6, 12], [8, 17], [12, 15]], [[0, 15], [4, 19], [8, 15], [12, 12]], [[0, 14], [4, 17], [8, 19], [12, 17]], [[0, 11], [4, 14], [8, 19], [12, 14]]],
+};
+// 코드: [근음 반음, 장조 1 / 단조 0]
+const TRACKS = {
+  menu: { bpm: 76, key: 57, prog: [[0, 0], [-4, 1], [3, 1], [-2, 1]] },
+  battle: { bpm: 120, key: 50, prog: [[0, 0], [-4, 1], [-2, 1], [7, 0]] },
+  boss: { bpm: 138, key: 52, prog: [[0, 0], [-4, 1], [-2, 1], [-5, 1]] },
+};
+function playStep(name, i, t, out, sd) {
+  const tr = TRACKS[name], bar = (i / 16) | 0, s = i % 16, ch = tr.prog[bar % tr.prog.length], root = tr.key + ch[0], tn = ch[1] ? [0, 4, 7] : [0, 3, 7];
+  const mel = MEL[name][bar % MEL[name].length];
+  if (name === 'menu') {
+    if (s === 0) for (const k of tn) { vox('sawtooth', mtof(root + k), t, sd * 15, .022, out, { a: .7, pad: 1.2, cut: 900, det: -6 }); vox('sawtooth', mtof(root + k), t, sd * 15, .022, out, { a: .7, pad: 1.2, cut: 900, det: 7 }); }
+    if (s % 2 === 0) { const ar = [0, 1, 2, 1, 2, 3, 2, 1][s / 2], n = root + 12 + (ar === 3 ? 12 : tn[ar]); vox('triangle', mtof(n), t, sd * 2.4, .045, out); }
+    if (s === 0 || s === 8) vox('sine', mtof(root - 12), t, sd * 7, .14, out, { a: .02 });
+    for (const [p, n] of mel) if (p === s) { vox('sine', mtof(tr.key + 12 + n), t, sd * 5, .07, out, { a: .01 }); vox('triangle', mtof(tr.key + 24 + n), t, sd * 3, .02, out); }
+  } else if (name === 'battle') {
+    if (s === 0 || s === 8 || s === 10) kick(t, .5, out); if (s === 4 || s === 12) snare(t, .22, out); if (s % 2 === 0) hat(t, s % 4 === 2 ? .07 : .04, out);
+    if (s === 0 && bar % 4 === 0) noiseAt(t, 1.2, 5000, 'highpass', .08, out);
+    if (s % 2 === 0) vox('sawtooth', mtof(root - 12 + (s % 4 === 2 ? 12 : 0)), t, sd * 1.4, .07, out, { cut: 500 });
+    vox('square', mtof(root + 12 + tn[[0, 1, 2, 1][s % 4]]), t, sd * .8, .018, out, { cut: 1800 });
+    if (s === 0) for (const k of tn) vox('sawtooth', mtof(root + k), t, sd * 15, .014, out, { a: .3, pad: .4, cut: 1200 });
+    for (const [p, n] of mel) if (p === s) { vox('sawtooth', mtof(tr.key + 12 + n), t, sd * 2.6, .05, out, { cut: 2400, a: .02 }); vox('square', mtof(tr.key + 12 + n), t, sd * 2.6, .02, out, { cut: 1600, det: 8 }); }
+  } else {
+    if (s === 0 || s === 3 || s === 8 || s === 10) kick(t, .55, out); if (s === 4 || s === 12) snare(t, .26, out); hat(t, s % 2 ? .025 : .05, out);
+    if (bar % 4 === 3 && s >= 12) tom(t, [220, 180, 150, 120][s - 12], .3, out);
+    if (s === 0 && bar % 2 === 0) noiseAt(t, 1.4, 4000, 'highpass', .1, out);
+    vox('sawtooth', mtof(root - 12), t, sd * .9, s % 4 === 0 ? .09 : .06, out, { cut: 380, q: 3 });
+    if ([0, 3, 6, 10].includes(s)) for (const k of tn) vox('sawtooth', mtof(root + 12 + k), t, sd * 1.5, .016, out, { cut: 2200 });
+    for (const [p, n] of mel) if (p === s) { vox('square', mtof(tr.key + 12 + n), t, sd * 2.2, .03, out, { cut: 2600 }); vox('sawtooth', mtof(tr.key + n), t, sd * 2.2, .03, out, { cut: 1400 }); }
+  }
+}
+const MUS = { name: null, want: null, g: null, i: 0, t: 0 };
+function setMusic(n) { MUS.want = n; }
+function musTick() {
+  if (!A) return; const c = A.ctx;
+  if (MUS.want !== MUS.name) {
+    if (MUS.g) { const g = MUS.g; g.gain.setTargetAtTime(0, c.currentTime, .3); setTimeout(() => g.disconnect(), 2500); }
+    MUS.name = MUS.want; MUS.g = null;
+    if (MUS.name) { MUS.g = c.createGain(); MUS.g.connect(A.mus); MUS.g.connect(A.revIn); MUS.i = 0; MUS.t = c.currentTime + .1; }
+  }
+  if (!MUS.name || c.state !== 'running') return;
+  const sd = 60 / TRACKS[MUS.name].bpm / 4;
+  if (MUS.t < c.currentTime) MUS.t = c.currentTime + .05;
+  while (MUS.t < c.currentTime + .3) { playStep(MUS.name, MUS.i, MUS.t, MUS.g, sd); MUS.i++; MUS.t += sd; }
+}
+setInterval(musTick, 60);
+// 테스트용: 오프라인으로 렌더해 최대값과 RMS(평균 음량)를 잰다.
+async function audioProbe(kind, name, secs) {
+  const sr = 22050, off = new OfflineAudioContext(2, sr * secs | 0, sr), keep = A; A = makeAudio(off); A.sfx.gain.value = SFX_VOL; A.mus.gain.value = MUS_VOL;
+  try {
+    if (kind === 'music') { const g = off.createGain(); g.connect(A.mus); g.connect(A.revIn); const sd = 60 / TRACKS[name].bpm / 4; for (let i = 0, t = .05; t < secs - .5; i++, t += sd) playStep(name, i, t, g, sd); }
+    else { const k = SV.sfx; SV.sfx = 1; lastS[name] = -1; sfx(name); SV.sfx = k; }
+  } finally { A = keep; }
+  const buf = await off.startRendering(), d = buf.getChannelData(0); let pk = 0, ss = 0; for (let i = 0; i < d.length; i++) { const x = Math.abs(d[i]); if (x > pk) pk = x; ss += x * x; }
+  return { name, peak: +pk.toFixed(3), rms: +Math.sqrt(ss / d.length).toFixed(4), nan: d.some(Number.isNaN) };
+}
 
 /* ---------- 메뉴 ---------- */
 const menu = $('#menu');
+let backTo = 'main';
 function showMenu(html) { menu.innerHTML = html; menu.classList.add('on'); }
 function hideMenu() { menu.classList.remove('on'); menu.innerHTML = ''; }
 const STAR = on => `<svg viewBox="0 0 24 24"><path d="M12 2.5l2.9 6 6.6.9-4.8 4.6 1.2 6.5L12 17.4l-5.9 3.1 1.2-6.5-4.8-4.6 6.6-.9z" fill="${on ? '#f2c75c' : 'rgba(255,255,255,.15)'}" stroke="${on ? '#8a5a12' : 'rgba(255,255,255,.3)'}" stroke-width="1.4"/></svg>`;
 const starRow = n => `<div class="stars">${[0, 1, 2].map(i => STAR(i < n)).join('')}</div>`;
+const LOCK = '<svg viewBox="0 0 24 24"><rect x="5" y="10" width="14" height="11" rx="2" fill="#d8cdb0"/><path d="M8 10V7a4 4 0 0 1 8 0v3" stroke="#d8cdb0" stroke-width="2.4" fill="none"/></svg>';
+const SOUND_SVG = on => `<svg viewBox="0 0 24 24"><path d="M4 9h4l5-4v14l-5-4H4z" fill="#fff"/>${on ? '<path d="M16 8.5a5 5 0 0 1 0 7M18.5 6a8.5 8.5 0 0 1 0 12" stroke="#fff" stroke-width="2" fill="none" stroke-linecap="round"/>' : '<path d="M16 9l6 6M22 9l-6 6" stroke="#fff" stroke-width="2" stroke-linecap="round"/>'}</svg>`;
+const CREST = `<svg viewBox="0 0 200 200" class="rr"><circle cx="100" cy="100" r="92" fill="none" stroke="rgba(242,199,92,.55)" stroke-width="2" stroke-dasharray="3 7"/><circle cx="100" cy="100" r="80" fill="none" stroke="rgba(242,199,92,.35)" stroke-width="1.5"/>${Array.from({ length: 12 }, (_, k) => { const a = k / 12 * 6.283, x = 100 + Math.cos(a) * 86, y = 100 + Math.sin(a) * 86; return `<path d="M${x - 4} ${y - 5}L${x} ${y + 5}L${x + 4} ${y - 5}" transform="rotate(${k * 30 + 90} ${x} ${y})" stroke="#f2c75c" stroke-width="1.6" fill="none"/>`; }).join('')}</svg>
+  <svg viewBox="0 0 200 200" class="rr rr2"><circle cx="100" cy="100" r="70" fill="none" stroke="rgba(190,140,255,.5)" stroke-width="1.5" stroke-dasharray="20 8 4 8"/></svg>`;
 const MAPIMG = {};
 function mapThumb(mi) {
-  if (MAPIMG[mi]) return MAPIMG[mi]; const M = MAPS[mi], T = THEMES[M.theme], c = document.createElement('canvas'); c.width = 480; c.height = 300; const x = c.getContext('2d'), s = 7.6, cx = 240, cy = 150;
-  const g = x.createLinearGradient(0, 0, 0, 300); g.addColorStop(0, T.water); g.addColorStop(1, T.deep); x.fillStyle = g; x.fillRect(0, 0, 480, 300);
-  x.fillStyle = T.sand; x.beginPath(); x.roundRect(cx - (HX - 1) * s, cy - (HZ - 1) * s, (HX - 1) * 2 * s, (HZ - 1) * 2 * s, 60); x.fill(); x.fillStyle = T.g1; x.beginPath(); x.roundRect(cx - (HX - 2.5) * s, cy - (HZ - 2.5) * s, (HX - 2.5) * 2 * s, (HZ - 2.5) * 2 * s, 50); x.fill();
-  const r = rng(mi + 3); for (let i = 0; i < 220; i++) { x.fillStyle = r() < .5 ? T.g2 : T.hill; x.beginPath(); x.arc(cx + (r() - .5) * 2 * (HX - 4) * s, cy + (r() - .5) * 2 * (HZ - 4) * s, 3 + r() * 8, 0, 7); x.fill(); }
-  const P = buildPath(M.path); x.lineJoin = x.lineCap = 'round'; x.beginPath(); for (let i = 0; i <= P.n; i += 4) { const px = cx + P.x[i] * s, pz = cy + P.z[i] * s; i ? x.lineTo(px, pz) : x.moveTo(px, pz); } x.strokeStyle = 'rgba(0,0,0,.25)'; x.lineWidth = 26; x.stroke(); x.strokeStyle = T.dirt; x.lineWidth = 20; x.stroke();
-  const e = M.path[M.path.length - 1], b = M.path[0]; x.fillStyle = '#c8c0b0'; x.fillRect(cx + e[0] * s - 12, cy + e[1] * s - 12, 24, 24); x.fillStyle = T.roof; x.beginPath(); x.moveTo(cx + e[0] * s - 14, cy + e[1] * s - 10); x.lineTo(cx + e[0] * s, cy + e[1] * s - 28); x.lineTo(cx + e[0] * s + 14, cy + e[1] * s - 10); x.fill();
-  const rg = x.createRadialGradient(cx + b[0] * s, cy + b[1] * s, 2, cx + b[0] * s, cy + b[1] * s, 20); rg.addColorStop(0, '#f0a0ff'); rg.addColorStop(1, 'rgba(120,20,180,0)'); x.fillStyle = rg; x.beginPath(); x.arc(cx + b[0] * s, cy + b[1] * s, 20, 0, 7); x.fill();
+  if (MAPIMG[mi]) return MAPIMG[mi]; const M = STAGES[mi], T = THEMES[M.theme], c = document.createElement('canvas'); c.width = 320; c.height = 200; const x = c.getContext('2d'), s = 5, cx = 160, cy = 100;
+  const g = x.createLinearGradient(0, 0, 0, 200); g.addColorStop(0, T.water); g.addColorStop(1, T.lava ? T.water : T.deep); x.fillStyle = g; x.fillRect(0, 0, 320, 200);
+  x.fillStyle = T.sand; x.beginPath(); x.roundRect(cx - (HX - 1) * s, cy - (HZ - 1) * s, (HX - 1) * 2 * s, (HZ - 1) * 2 * s, 40); x.fill(); x.fillStyle = T.g1; x.beginPath(); x.roundRect(cx - (HX - 2.5) * s, cy - (HZ - 2.5) * s, (HX - 2.5) * 2 * s, (HZ - 2.5) * 2 * s, 34); x.fill();
+  const r = rng(mi + 3); for (let i = 0; i < 200; i++) { x.fillStyle = r() < .5 ? T.g2 : T.hill; x.beginPath(); x.arc(cx + (r() - .5) * 2 * (HX - 4) * s, cy + (r() - .5) * 2 * (HZ - 4) * s, 2 + r() * 6, 0, 7); x.fill(); }
+  const P = buildPath(M.path); x.lineJoin = x.lineCap = 'round'; x.beginPath(); for (let i = 0; i <= P.n; i += 4) { const px = cx + P.x[i] * s, pz = cy + P.z[i] * s; i ? x.lineTo(px, pz) : x.moveTo(px, pz); } x.strokeStyle = 'rgba(0,0,0,.25)'; x.lineWidth = 17; x.stroke(); x.strokeStyle = T.dirt; x.lineWidth = 13; x.stroke();
+  const e = M.path[M.path.length - 1], b = M.path[0]; x.fillStyle = '#c8c0b0'; x.fillRect(cx + e[0] * s - 8, cy + e[1] * s - 8, 16, 16); x.fillStyle = T.roof; x.beginPath(); x.moveTo(cx + e[0] * s - 10, cy + e[1] * s - 7); x.lineTo(cx + e[0] * s, cy + e[1] * s - 19); x.lineTo(cx + e[0] * s + 10, cy + e[1] * s - 7); x.fill();
+  const rg = x.createRadialGradient(cx + b[0] * s, cy + b[1] * s, 2, cx + b[0] * s, cy + b[1] * s, 14); rg.addColorStop(0, '#f0a0ff'); rg.addColorStop(1, 'rgba(120,20,180,0)'); x.fillStyle = rg; x.beginPath(); x.arc(cx + b[0] * s, cy + b[1] * s, 14, 0, 7); x.fill();
   return MAPIMG[mi] = c.toDataURL();
 }
-function showTitle() {
-  state = 'title'; $('#hud').classList.add('hide'); sel = null; renderRadial(); ov.clearRect(0, 0, VW, VH); H$.hint.classList.remove('on');
-  const cards = MAPS.map((m, i) => `<button class="mc" data-a="map" data-v="${i}"><img alt="" src="${mapThumb(i)}"><span class="lv">지역 ${i + 1}</span><div class="in"><b>${m.n}</b><span>${m.sub}</span>${starRow(SV.stars[m.id] || 0)}</div></button>`).join('');
-  showMenu(`<div class="scr"><h1 class="logo">룬 가드</h1><div class="sub">마지막 성채를 지켜라</div>
-  <p class="story">어둠의 균열이 열리고, 괴물들이 왕국의 마지막 성채를 향해 진군합니다. 성채에 남은 수호자는 당신뿐입니다. 길목마다 탑을 세우고 고대 룬의 마법으로 적을 막아내십시오.</p>
-  <div class="maps">${cards}</div><button class="btn alt" data-a="help">플레이 방법</button></div>`);
+function toTitleWorld() {
+  state = 'title'; $('#hud').classList.add('hide'); sel = null; spellMode = null; spellRing.visible = false; renderRadial(); ov.clearRect(0, 0, VW, VH); H$.hint.classList.remove('on'); H$.banner.classList.remove('on');
+  let hi = 0; while (hi + 1 < STAGES.length && unlocked(hi + 1)) hi++;
+  if (!G || G.mi !== hi || G.towers.length || G.enemies.length || G.over) newGame(hi);
+  setMusic('menu');
+}
+function showMain() {
+  toTitleWorld(); const sv = loadSave();
+  showMenu(`<div class="home"><button class="ib snd" data-a="mute" title="소리">${SOUND_SVG(SV.music || SV.sfx)}</button>
+  <div class="lw"><div class="crest">${CREST}</div><h1 class="logo big">룬 가드</h1></div><div class="en">RUNE GUARD</div><div class="tag">마지막 성채를 지켜라</div>
+  <div class="home-btns">${sv ? `<button class="btn" data-a="continue">이어하기<small>스테이지 ${sv.si + 1} ${STAGES[sv.si].n}, 웨이브 ${sv.wave}/${STAGES[sv.si].waves}</small></button>` : ''}
+  <button class="btn${sv ? ' alt' : ''}" data-a="stages">게임 시작</button><button class="btn alt" data-a="help">플레이 방법</button><button class="btn alt" data-a="settings">설정</button></div>
+  <div class="credit">made by <b>Arizin</b></div></div>`);
+}
+function showStages() {
+  toTitleWorld(); const total = STAGES.reduce((a, s) => a + (SV.stars[s.id] || 0), 0);
+  const cards = STAGES.map((m, i) => { const lk = !unlocked(i); return `<button class="sc${lk ? ' lock' : ''}" data-a="${lk ? 'locked' : 'map'}" data-v="${i}"><img alt="" src="${mapThumb(i)}"><span class="no">${i + 1}</span>${lk ? `<span class="lk">${LOCK}</span>` : ''}<div class="in"><b>${m.n}</b><span class="wv">웨이브 ${m.waves}</span>${starRow(SV.stars[m.id] || 0)}</div></button>`; }).join('');
+  showMenu(`<div class="scr"><div class="stg-head"><button class="btn alt sm" data-a="main">메인으로</button><h2>스테이지 선택</h2><div class="tot">${STAR(1)}<b>${total}</b>/30</div></div>
+  <p class="story">앞 스테이지를 깨면 다음 스테이지가 열립니다. 남은 생명이 많을수록 별을 더 받습니다.</p><div class="stg">${cards}</div></div>`);
 }
 function showHelp() {
   showMenu(`<div class="panel"><h2>플레이 방법</h2><div class="help">
   <div><img alt="" src="${THUMB.archer0}"><span><b>탑 세우기</b> 길 옆의 빈 터를 누르면 탑 4종이 나옵니다. 탑을 다시 누르면 강화(최대 3단계)하거나 판매할 수 있습니다.</span></div>
-  <div><img alt="" src="${THUMB.mage1}"><span><b>상성</b> 대포탑은 무리에, 마법탑은 갑옷 입은 적에, 서리탑은 빠른 늑대에 강합니다. 대포탑은 박쥐를 못 맞힙니다.</span></div>
+  <div><img alt="" src="${THUMB.mage1}"><span><b>상성</b> 대포탑은 무리에, 마법탑은 갑옷 입은 적에, 서리탑은 빠른 적에 강합니다. 대포탑은 박쥐와 망령을 못 맞힙니다.</span></div>
   <div><img alt="" src="${THUMB.frost2}"><span><b>마법</b> 왼쪽 아래 운석(Q)과 번개(W)를 누른 뒤 땅을 고르면 강력한 마법이 떨어집니다. 쓰고 나면 재사용 대기 시간이 있습니다.</span></div>
-  <div><img alt="" src="${THUMB.cannon2}"><span><b>웨이브</b> 다음 웨이브를 일찍 부르면 남은 시간만큼 골드를 더 받습니다. 적이 성채에 닿으면 생명이 줄고, 남은 생명에 따라 별 1~3개를 받습니다.</span></div>
-  <div><img alt="" src="${THUMB.archer2}"><span><b>조작</b> 드래그로 화면 이동, 휠 또는 두 손가락으로 확대. Space 다음 웨이브, F 배속, Esc 일시정지, 1~4 빠른 건설, U 강화.</span></div>
-  </div><button class="btn" data-a="title">돌아가기</button></div>`);
+  <div><img alt="" src="${THUMB.cannon2}"><span><b>스테이지</b> 모두 10개 스테이지가 있고, 마지막 웨이브에는 보스가 나옵니다. 다음 웨이브를 일찍 부르면 골드를 더 받습니다.</span></div>
+  <div><img alt="" src="${THUMB.archer2}"><span><b>저장</b> 일시정지 메뉴의 저장하고 나가기를 누르면 메인 화면의 이어하기로 이어서 할 수 있습니다. 앱을 닫거나 다른 앱으로 넘어가도 자동 저장됩니다.</span></div>
+  <div><img alt="" src="${THUMB.mage2}"><span><b>조작</b> 드래그로 화면 이동, 휠 또는 두 손가락으로 확대. Space 다음 웨이브, F 배속, Esc 일시정지, 1~4 빠른 건설, U 강화, M 소리.</span></div>
+  </div><button class="btn" data-a="${backTo}">돌아가기</button></div>`);
 }
-function startMap(i) { hideMenu(); newGame(i); state = 'play'; $('#hud').classList.remove('hide'); camT.set(0, 0, 0); zoom = zoomMax; fitZoom(); H$.spd.textContent = '1x'; H$.spd.classList.remove('on'); banner(MAP.n, '탑을 세우고 전투를 시작하십시오'); }
-function togglePause() { if (state !== 'play' || G.over) return; G.paused = !G.paused; if (G.paused) showMenu(`<div class="panel"><h2>일시정지</h2><p>${MAP.n}, 웨이브 ${G.wave}/${G.waves.length}</p><div style="margin-top:18px"><button class="btn" data-a="resume">계속하기</button><button class="btn alt" data-a="retry">다시 시작</button><button class="btn alt" data-a="title">지역 선택</button></div></div>`); else hideMenu(); }
+function showSettings() {
+  showMenu(`<div class="panel"><h2>설정</h2>
+  <div class="opt"><span>배경음악</span><button class="tg${SV.music ? ' on' : ''}" data-a="tgl" data-v="music" aria-label="배경음악"></button></div>
+  <div class="opt"><span>효과음</span><button class="tg${SV.sfx ? ' on' : ''}" data-a="tgl" data-v="sfx" aria-label="효과음"></button></div>
+  <div class="opt"><span>별 기록 초기화</span><button class="btn alt sm" data-a="reset">초기화</button></div>
+  <button class="btn" data-a="${backTo}" style="margin-top:18px">돌아가기</button></div>`);
+}
+function startMap(i) {
+  hideMenu(); newGame(i); state = 'play'; $('#hud').classList.remove('hide'); camT.set(0, 0, 0); zoom = zoomMax; fitZoom(); H$.spd.textContent = '1x'; H$.spd.classList.remove('on');
+  banner('스테이지 ' + (i + 1), MAP.n); setMusic('battle'); sfx('start');
+}
+function snapshot() {
+  return { v: 2, si: G.mi, gold: G.gold, lives: G.lives, wave: G.wave, phase: G.phase, nextIn: G.nextIn, waveT: G.waveT, q: G.q, kills: G.kills, built: G.built, cd: G.cd,
+    towers: G.towers.map(t => ({ p: PADS.indexOf(t.pad), type: t.type, lv: t.lv, spent: t.spent, rot: t.rot })),
+    enemies: G.enemies.filter(e => e.alive).map(e => ({ type: e.type, d: e.d, off: e.off, hp: e.hp, max: e.max, slowT: e.slowT, slowF: e.slowF })), at: Date.now() };
+}
+function saveGame() { if (!G || G.over || state !== 'play') return false; try { localStorage.setItem(SAVE_KEY, JSON.stringify(snapshot())); return true; } catch (e) { return false; } }
+function continueGame() {
+  const s = loadSave(); if (!s) { showMain(); return; }
+  startMap(s.si); Object.assign(G, { gold: s.gold, lives: s.lives, wave: s.wave, phase: s.phase, nextIn: s.nextIn, waveT: s.waveT, q: s.q, kills: s.kills, built: s.built, cd: s.cd });
+  for (const o of s.towers) { const pad = PADS[o.p]; if (!pad) continue; const t = { type: o.type, lv: o.lv, pad, spent: o.spent, cd: .5, rot: o.rot || 0, recoil: 0 }; pad.tower = t; pad.flag.visible = false; setTowerModel(t); t.pop = 1; t.m.g.scale.setScalar(1); G.towers.push(t); }
+  for (const o of s.enemies) spawn(o.type, o);
+  spark.clear(); smoke.clear(); banner('이어하기', `스테이지 ${s.si + 1}, 웨이브 ${s.wave}/${G.waves.length}`);
+}
+function togglePause() {
+  if (state !== 'play' || G.over) return; G.paused = !G.paused; backTo = 'pause';
+  if (G.paused) { sel = null; renderRadial(); showPause(); } else hideMenu();
+}
+function showPause() { showMenu(`<div class="panel"><h2>일시정지</h2><p>스테이지 ${G.mi + 1} ${MAP.n}, 웨이브 ${G.wave}/${G.waves.length}</p><div class="col">
+  <button class="btn" data-a="resume">계속하기</button><button class="btn alt" data-a="savequit">저장하고 나가기</button><button class="btn alt" data-a="retry">처음부터 다시</button><button class="btn alt" data-a="settings">설정</button><button class="btn alt" data-a="quit">저장하지 않고 나가기</button></div></div>`); }
 function showResult(ok) {
-  sel = null; renderRadial(); const s = ok ? stars() : 0, next = G.mi + 1 < MAPS.length;
-  showMenu(`<div class="panel"><h2>${ok ? '승리' : '성채 함락'}</h2><p>${ok ? MAP.n + '을(를) 지켜냈습니다.' : '괴물들이 성문을 넘었습니다. 탑 배치를 바꿔 다시 도전하십시오.'}</p>${ok ? starRow(s) : ''}
+  sel = null; renderRadial(); setMusic(null); const s = ok ? stars() : 0, next = G.mi + 1 < STAGES.length, last = ok && !next;
+  showMenu(`<div class="panel"><h2>${last ? '모든 스테이지 클리어' : ok ? `스테이지 ${G.mi + 1} 클리어` : '성채 함락'}</h2><p>${last ? '균열의 군주가 쓰러지고 왕국에 평화가 돌아왔습니다. 끝까지 지켜 주셔서 고맙습니다.' : ok ? MAP.n + '을(를) 지켜냈습니다.' + (G.newUnlock ? ` 스테이지 ${G.mi + 2} ${STAGES[G.mi + 1].n}이(가) 열렸습니다.` : '') : '괴물들이 성문을 넘었습니다. 탑 배치를 바꿔 다시 도전하십시오.'}</p>${ok ? starRow(s) : ''}
   <div class="res"><div><b>${G.wave}/${G.waves.length}</b>웨이브</div><div><b>${G.kills}</b>처치</div><div><b>${G.lives}</b>남은 생명</div></div>
-  <div>${ok && next ? '<button class="btn" data-a="next">다음 지역</button>' : ''}<button class="btn${ok && next ? ' alt' : ''}" data-a="retry">다시 하기</button><button class="btn alt" data-a="title">지역 선택</button></div></div>`);
+  <div class="col">${ok && next ? '<button class="btn" data-a="next">다음 스테이지</button>' : ''}<button class="btn${ok && next ? ' alt' : ''}" data-a="retry">다시 하기</button><button class="btn alt" data-a="stages">스테이지 선택</button></div>${last ? '<div class="credit in">made by <b>Arizin</b></div>' : ''}</div>`);
 }
-menu.addEventListener('click', e => { const b = e.target.closest('[data-a]'); if (!b) return; au(); sfx('tick'); const a = b.dataset.a;
-  if (a === 'map') startMap(+b.dataset.v); else if (a === 'help') showHelp(); else if (a === 'title') { if (G) G.paused = false; hideMenu(); newGame(G ? G.mi : 0); showTitle(); }
-  else if (a === 'resume') togglePause(); else if (a === 'retry') startMap(G.mi); else if (a === 'next') startMap(G.mi + 1); });
+menu.addEventListener('click', e => {
+  const b = e.target.closest('[data-a]'); if (!b) return; au(); const a = b.dataset.a; if (a !== 'locked') sfx('tick');
+  if (a === 'main') { backTo = 'main'; showMain(); }
+  else if (a === 'stages') showStages();
+  else if (a === 'map') startMap(+b.dataset.v);
+  else if (a === 'locked') { sfx('no'); b.classList.remove('shake'); void b.offsetWidth; b.classList.add('shake'); }
+  else if (a === 'continue') continueGame();
+  else if (a === 'help') { if (state !== 'play') backTo = 'main'; showHelp(); }
+  else if (a === 'settings') { if (state !== 'play') backTo = 'main'; showSettings(); }
+  else if (a === 'pause') showPause();
+  else if (a === 'mute') { toggleMute(); b.innerHTML = SOUND_SVG(SV.music || SV.sfx); }
+  else if (a === 'tgl') { const k = b.dataset.v; SV[k] = SV[k] ? 0 : 1; persist(); applyVol(); b.classList.toggle('on', !!SV[k]); }
+  else if (a === 'reset') { if (confirm('별 기록과 열린 스테이지를 모두 초기화할까요?')) { SV.stars = {}; persist(); b.textContent = '완료'; } }
+  else if (a === 'resume') togglePause();
+  else if (a === 'savequit') { if (G) G.paused = false; const ok = saveGame(); sfx('save'); backTo = 'main'; showMain(); if (ok) banner('저장했습니다', '이어하기로 계속할 수 있습니다'); }
+  else if (a === 'quit') { if (G) G.paused = false; backTo = 'main'; showMain(); }
+  else if (a === 'retry') { backTo = 'main'; startMap(G.mi); }
+  else if (a === 'next') { backTo = 'main'; startMap(G.mi + 1); }
+});
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) { if (state === 'play' && G && !G.over) { saveGame(); if (!G.paused) togglePause(); } if (A && A.ctx.state === 'running') A.ctx.suspend().catch(() => { }); }
+  else if (A) A.ctx.resume().catch(() => { });
+});
 
 /* ---------- 썸네일 ---------- */
 function thumbs() {
@@ -712,18 +1013,29 @@ function animWorld(dt, t) {
   if (portalM) portalM.uniforms.t.value = t / 1000;
   for (const f of flags) { const p = f.geometry.attributes.position; for (let i = 0; i < p.count; i++) { const x = p.getX(i); p.setZ(i, Math.sin(x * 5 - t / 180) * .1 * x); } p.needsUpdate = true; }
   if (G && G.hurt > 0) G.hurt = Math.max(0, G.hurt - dt * 1.5);
+  const ts = t / 1000;
+  for (const f of FLOATS) { f.o.position.y = f.y0 + Math.sin(ts * 1.3 + f.ph) * f.amp; if (f.spin) f.o.rotation.y += f.spin * dt; if (f.roll) f.o.rotation.z = Math.sin(ts * 1.1 + f.ph) * f.roll; }
+  for (const f of FIRES) {
+    if (f.k === 'fire') { if (Math.random() < dt * 30) { _c.set(Math.random() < .5 ? '#ff8a2a' : '#ffd04a'); spark.emit(f.x + rnd(-.2, .2), f.y + .2, f.z + rnd(-.2, .2), rnd(-.2, .2), rnd(1, 2), rnd(-.2, .2), .5, _c, .4, -.4); } if (Math.random() < dt * 5) { _c.set('#5a5048'); smoke.emit(f.x, f.y + .8, f.z, rnd(-.2, .2), rnd(.8, 1.4), rnd(-.2, .2), 2.2, _c, .5, .9); } }
+    else if (f.k === 'smoke') { if (Math.random() < dt * 4) { _c.set('#4a4440'); smoke.emit(f.x + rnd(-.3, .3), f.y + .3, f.z + rnd(-.3, .3), rnd(-.2, .2), rnd(1, 1.6), rnd(-.2, .2), 3.5, _c, .9, 1.2); } }
+    else if (f.k === 'gas') { if (Math.random() < dt * 3) { _c.set('#9ac880'); smoke.emit(f.x + rnd(-.4, .4), f.y + .1, f.z + rnd(-.4, .4), 0, rnd(.3, .6), 0, 2.5, _c, .5, .6); } }
+    else if (f.k === 'vent') { if (Math.random() < dt * 4) { _c.set('#3a3230'); smoke.emit(f.x, f.y + .3, f.z, rnd(-.2, .2), rnd(1.2, 2), rnd(-.2, .2), 3, _c, .8, 1.3); } if (Math.random() < dt * 8) { _c.set('#ff7a2a'); spark.emit(f.x + rnd(-.5, .5), f.y + .1, f.z + rnd(-.5, .5), rnd(-.5, .5), rnd(2, 4), rnd(-.5, .5), .8, _c, .3, 0, 4); } }
+    else if (f.k === 'rift') { if (Math.random() < dt * 6) { _c.set('#c070ff'); spark.emit(f.x + rnd(-.3, .3), f.y, f.z + rnd(-.3, .3), rnd(-.2, .2), rnd(.6, 1.4), rnd(-.2, .2), 1.4, _c, .3, -.1); } }
+  }
   if (state === 'play' && G && !G.paused) { if (hover && !sel && !hover.tower) { hover.g.scale.setScalar(1.04); } PADS.forEach(p => { if (p !== hover || sel) p.g.scale.setScalar(p === sel ? 1.06 : 1); }); for (const p of PADS) if (p.flag.visible) p.flag.rotation.y = Math.sin(t / 600 + p.x) * .3; }
 }
 function loop(t) {
   const rdt = Math.min(.05, (t - last) / 1000); last = t;
   if (state === 'play' && G && !G.paused) { let dt = rdt * G.speed; while (dt > 1e-4) { const s = Math.min(dt, .034); sim(s); dt -= s; } }
   else if (state === 'title' && G) { spark.update(rdt); smoke.update(rdt); }
+  if (state === 'play' && G) setMusic(G.over ? null : G.enemies.some(e => e.alive && e.T.boss) ? 'boss' : 'battle');
   animWorld(rdt, t); camUpdate(rdt, t); comp.render(); drawOverlay(); hudUpdate(rdt); requestAnimationFrame(loop);
 }
 
 /* ---------- 시작 ---------- */
 try {
   thumbs(); new ResizeObserver(resize).observe(view); resize();
-  newGame(0); showTitle(); $('#mw').style.opacity = SV.mute ? .2 : 1;
+  showMain(); applyVol();
+  addEventListener('pointerdown', au, { capture: true });
   $('#load').classList.add('fade'); requestAnimationFrame(loop);
 } catch (err) { console.error(err); $('#load').textContent = '불러오기에 실패했습니다. 새로고침해 주세요.'; }

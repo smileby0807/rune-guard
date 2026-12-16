@@ -1,6 +1,6 @@
 // 오프라인 캐시: 게임 파일을 먼저 캐시에서 읽고, 없으면 네트워크에서 받아 저장한다.
 // 게임을 고친 뒤에는 VERSION 값을 올려야 기존 설치본이 새 파일을 받는다.
-const VERSION = 'rune-guard-v1';
+const VERSION = 'rune-guard-v2';
 const SHELL = [
   './', './index.html', './js/game.js', './manifest.webmanifest',
   './icons/icon-192.png', './icons/icon-512.png', './icons/apple-touch-icon.png',
