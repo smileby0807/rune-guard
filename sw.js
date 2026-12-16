@@ -1,6 +1,6 @@
-// 오프라인 캐시: 게임 파일을 먼저 캐시에서 읽고, 없으면 네트워크에서 받아 저장한다.
-// 게임을 고친 뒤에는 VERSION 값을 올려야 기존 설치본이 새 파일을 받는다.
-const VERSION = 'rune-guard-v2';
+// 오프라인 캐시: 인터넷이 되면 항상 서버의 최신 파일을 받고(받은 것은 캐시에 저장),
+// 인터넷이 안 될 때만 캐시에 저장해 둔 파일로 실행한다. 그래서 게임을 고치면 바로 새 버전이 뜬다.
+const VERSION = 'rune-guard-v3';
 const SHELL = [
   './', './index.html', './js/game.js', './manifest.webmanifest',
   './icons/icon-192.png', './icons/icon-512.png', './icons/apple-touch-icon.png',
@@ -20,7 +20,7 @@ const SHELL = [
 ];
 
 self.addEventListener('install', e => {
-  e.waitUntil(caches.open(VERSION).then(c => c.addAll(SHELL)).then(() => self.skipWaiting()));
+  e.waitUntil(caches.open(VERSION).then(c => c.addAll(SHELL.map(u => new Request(u, { cache: 'reload' })))).then(() => self.skipWaiting()));
 });
 
 self.addEventListener('activate', e => {
@@ -28,10 +28,12 @@ self.addEventListener('activate', e => {
 });
 
 self.addEventListener('fetch', e => {
-  if (e.request.method !== 'GET') return;
-  e.respondWith(caches.match(e.request).then(hit => hit || fetch(e.request).then(res => {
-    // 글꼴 같은 외부 파일도 한 번 받으면 저장해 두고 오프라인에서 쓴다.
-    if (res && (res.ok || res.type === 'opaque')) { const copy = res.clone(); caches.open(VERSION).then(c => c.put(e.request, copy)); }
+  const req = e.request; if (req.method !== 'GET') return;
+  const same = new URL(req.url).origin === location.origin;
+  // 같은 사이트 파일은 브라우저 HTTP 캐시도 건너뛰고 서버에 새 버전이 있는지 확인한다.
+  const net = same ? fetch(req, { cache: 'no-cache' }) : fetch(req);
+  e.respondWith(net.then(res => {
+    if (res && (res.ok || res.type === 'opaque')) { const copy = res.clone(); caches.open(VERSION).then(c => c.put(req, copy)); }
     return res;
-  }).catch(() => hit)));
+  }).catch(() => caches.match(req, { ignoreSearch: true })));
 });

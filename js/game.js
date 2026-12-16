@@ -124,6 +124,7 @@ const view = $('#view');
 const R = new THREE.WebGLRenderer({ antialias: false, alpha: true, powerPreference: 'high-performance' });
 R.setPixelRatio(Math.min(devicePixelRatio, 2)); R.shadowMap.enabled = true; R.shadowMap.type = THREE.PCFSoftShadowMap; R.shadowMap.autoUpdate = false;
 R.toneMapping = THREE.ACESFilmicToneMapping; R.outputColorSpace = THREE.SRGBColorSpace; view.appendChild(R.domElement);
+if (window.__loadProg) window.__loadProg(60);
 const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(40, 1, .5, 400);
 const comp = new EffectComposer(R, new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: 4 }));
 comp.addPass(new RenderPass(scene, cam)); const bloom = new UnrealBloomPass(new THREE.Vector2(256, 256), .4, .45, .86); comp.addPass(bloom); comp.addPass(new OutputPass());
@@ -924,9 +925,24 @@ function showMain() {
 }
 function showStages() {
   toTitleWorld(); const total = STAGES.reduce((a, s) => a + (SV.stars[s.id] || 0), 0);
-  const cards = STAGES.map((m, i) => { const lk = !unlocked(i); return `<button class="sc${lk ? ' lock' : ''}" data-a="${lk ? 'locked' : 'map'}" data-v="${i}"><img alt="" src="${mapThumb(i)}"><span class="no">${i + 1}</span>${lk ? `<span class="lk">${LOCK}</span>` : ''}<div class="in"><b>${m.n}</b><span class="wv">웨이브 ${m.waves}</span>${starRow(SV.stars[m.id] || 0)}</div></button>`; }).join('');
-  showMenu(`<div class="scr"><div class="stg-head"><button class="btn alt sm" data-a="main">메인으로</button><h2>스테이지 선택</h2><div class="tot">${STAR(1)}<b>${total}</b>/30</div></div>
-  <p class="story">앞 스테이지를 깨면 다음 스테이지가 열립니다. 남은 생명이 많을수록 별을 더 받습니다.</p><div class="stg">${cards}</div></div>`);
+  let cur = 0; while (cur + 1 < STAGES.length && unlocked(cur + 1)) cur++;
+  const cards = STAGES.map((m, i) => { const lk = !unlocked(i), st = SV.stars[m.id] || 0; return `<div class="node${i === cur && !st ? ' cur' : ''}"><button class="sc${lk ? ' lock' : ''}" data-a="${lk ? 'locked' : 'map'}" data-v="${i}"><img alt="" src="${mapThumb(i)}"><span class="no">${i + 1}</span>${lk ? `<span class="lk">${LOCK}<small>스테이지 ${i} 클리어 시 열림</small></span>` : ''}${i === cur && !st ? '<span class="go">도전</span>' : ''}<div class="in"><b>${m.n}</b><span class="wv">웨이브 ${m.waves}</span>${starRow(st)}</div></button></div>`; }).join('');
+  showMenu(`<div class="scr stgs"><div class="stg-head"><button class="btn alt sm" data-a="main">메인으로</button><h2>스테이지 선택</h2><div class="tot">${STAR(1)}<b>${total}</b>/30</div></div>
+  <p class="story">스테이지 1부터 차례로 깨야 다음 스테이지가 열립니다. 옆으로 밀어 모든 스테이지를 볼 수 있습니다.</p>
+  <div class="trk-wrap"><button class="nav l" data-a="scroll" data-v="-1" aria-label="이전">&lsaquo;</button><div class="stg">${cards}</div><button class="nav r" data-a="scroll" data-v="1" aria-label="다음">&rsaquo;</button></div>
+  <div class="dots">${STAGES.map((m, i) => `<i class="${unlocked(i) ? 'on' : ''}${i === cur ? ' me' : ''}"></i>`).join('')}</div></div>`);
+  const trk = menu.querySelector('.stg');
+  // 휠은 가로로 넘기고, 마우스로 끌어도 넘어가게 한다(끈 뒤에는 클릭으로 치지 않는다).
+  trk.addEventListener('wheel', e => { if (Math.abs(e.deltaY) > Math.abs(e.deltaX)) { trk.scrollLeft += e.deltaY; e.preventDefault(); } }, { passive: false });
+  if (window.__stgAC) __stgAC.abort(); const ac = window.__stgAC = new AbortController(), sig = { signal: ac.signal };
+  let dx = null, sl = 0, moved = 0;
+  trk.addEventListener('pointerdown', e => { if (e.pointerType !== 'mouse') return; dx = e.clientX; sl = trk.scrollLeft; moved = 0; });
+  addEventListener('pointermove', e => { if (dx === null) return; moved = Math.max(moved, Math.abs(e.clientX - dx)); if (moved > 6) { trk.scrollLeft = sl - (e.clientX - dx); trk.classList.add('drag'); } }, sig);
+  addEventListener('pointerup', () => { dx = null; setTimeout(() => trk.classList.remove('drag'), 0); }, sig);
+  trk.addEventListener('click', e => { if (moved > 6) { e.stopPropagation(); moved = 0; } }, true);
+  const upd = () => { const max = trk.scrollWidth - trk.clientWidth; menu.querySelector('.nav.l').classList.toggle('off', trk.scrollLeft < 4); menu.querySelector('.nav.r').classList.toggle('off', trk.scrollLeft > max - 4); };
+  trk.addEventListener('scroll', upd);
+  const c = trk.children[cur]; trk.scrollLeft = Math.max(0, c.offsetLeft - (trk.clientWidth - c.offsetWidth) / 2); upd();
 }
 function showHelp() {
   showMenu(`<div class="panel"><h2>플레이 방법</h2><div class="help">
@@ -979,6 +995,13 @@ menu.addEventListener('click', e => {
   if (a === 'main') { backTo = 'main'; showMain(); }
   else if (a === 'stages') showStages();
   else if (a === 'map') startMap(+b.dataset.v);
+  else if (a === 'scroll') {
+    // 브라우저마다 부드러운 스크롤 지원이 달라서 직접 움직인다.
+    const trk = menu.querySelector('.stg'), s0 = trk.scrollLeft, s1 = clamp(s0 + +b.dataset.v * trk.clientWidth * .8, 0, trk.scrollWidth - trk.clientWidth), t0 = performance.now();
+    trk.style.scrollSnapType = 'none';
+    const step = now => { const u = Math.min(1, (now - t0) / 380), e = 1 - Math.pow(1 - u, 3); trk.scrollLeft = s0 + (s1 - s0) * e; if (u < 1) requestAnimationFrame(step); else trk.style.scrollSnapType = ''; };
+    requestAnimationFrame(step);
+  }
   else if (a === 'locked') { sfx('no'); b.classList.remove('shake'); void b.offsetWidth; b.classList.add('shake'); }
   else if (a === 'continue') continueGame();
   else if (a === 'help') { if (state !== 'play') backTo = 'main'; showHelp(); }
@@ -1037,5 +1060,8 @@ try {
   thumbs(); new ResizeObserver(resize).observe(view); resize();
   showMain(); applyVol();
   addEventListener('pointerdown', au, { capture: true });
-  $('#load').classList.add('fade'); requestAnimationFrame(loop);
-} catch (err) { console.error(err); $('#load').textContent = '불러오기에 실패했습니다. 새로고침해 주세요.'; }
+  requestAnimationFrame(loop);
+  // 로딩 화면은 막대를 다 채운 뒤 걷는다. 너무 빨리 끝나도 깜빡이지 않게 최소 1.6초는 보여 준다.
+  if (window.__loadProg) window.__loadProg(100); $('#lmsg').textContent = '준비 완료';
+  setTimeout(() => $('#load').classList.add('fade'), Math.max(450, 1600 - (performance.now() - (window.__loadT0 || 0))));
+} catch (err) { console.error(err); window.__loadErr = 1; $('#lmsg').textContent = '불러오기에 실패했습니다. 새로고침해 주세요.'; }

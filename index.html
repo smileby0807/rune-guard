@@ -77,8 +77,9 @@ button{font-family:inherit;cursor:pointer;border:0;color:inherit}
 #hint{position:fixed;left:50%;bottom:110px;transform:translateX(-50%);background:rgba(0,0,0,.55);padding:6px 14px;border-radius:10px;font-size:13px;pointer-events:none;display:none;z-index:4}
 #hint.on{display:block}
 /* 메뉴 */
-#menu{position:fixed;inset:0;display:none;align-items:center;justify-content:center;z-index:10;background:radial-gradient(ellipse at center,rgba(10,12,24,.35),rgba(6,8,16,.82));overflow:auto}
+#menu{position:fixed;inset:0;display:none;align-items:flex-start;justify-content:flex-start;z-index:10;background:radial-gradient(ellipse at center,rgba(10,12,24,.35),rgba(6,8,16,.82));overflow:auto}
 #menu.on{display:flex}
+#menu>*{margin:auto}
 .scr{width:min(1100px,94vw);padding:30px 0;text-align:center}
 .logo{font:400 clamp(56px,9vw,104px)/1 'Black Han Sans';background:linear-gradient(180deg,#fff6cf,#f2c75c 55%,#b8762e);-webkit-background-clip:text;background-clip:text;color:transparent;filter:drop-shadow(0 5px 0 #4a2a08) drop-shadow(0 14px 24px rgba(0,0,0,.6));letter-spacing:4px}
 .sub{font:700 16px 'Noto Sans KR';letter-spacing:8px;color:#f6e6bc;margin:12px 0 10px;text-shadow:0 2px 8px #000}
@@ -136,7 +137,26 @@ button{font-family:inherit;cursor:pointer;border:0;color:inherit}
 .tot{display:flex;align-items:center;gap:6px;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:6px 12px;font-size:13px;color:#cfc4ac}
 .tot svg{width:20px;height:20px}.tot b{font:900 18px 'Noto Sans KR';color:#fff}
 .scr .story{margin:12px auto 0}
-.stg{display:grid;grid-template-columns:repeat(5,1fr);gap:14px;margin:18px 0 10px}
+.stgs{width:100vw;padding:calc(18px + env(safe-area-inset-top)) 0 18px}
+.stgs .stg-head{width:min(1100px,92vw);margin:0 auto}
+.trk-wrap{position:relative;margin-top:14px}
+.stg{display:flex;gap:30px;overflow-x:auto;scroll-snap-type:x proximity;padding:14px max(40px,calc(50vw - 520px)) 18px;scrollbar-width:none;cursor:grab}
+.stg::-webkit-scrollbar{display:none}
+.stg.drag{cursor:grabbing;scroll-snap-type:none}.stg.drag .sc{pointer-events:none}
+.node{position:relative;flex:none;width:clamp(170px,19vw,215px);scroll-snap-align:center}
+.node:not(:last-child)::after{content:'';position:absolute;top:31%;right:-30px;width:30px;border-top:3px dashed rgba(242,199,92,.6)}
+.node .sc{width:100%}
+.node.cur .sc{border-color:var(--gold);animation:cur 1.6s ease-in-out infinite}
+@keyframes cur{50%{box-shadow:0 0 0 4px rgba(242,199,92,.25),0 0 28px rgba(242,199,92,.55)}}
+.sc .go{position:absolute;top:7px;right:7px;background:linear-gradient(180deg,#ffd76a,#d39a2a);color:#2a1a05;border-radius:8px;padding:2px 9px;font:900 12px 'Noto Sans KR'}
+.sc .lk{flex-direction:column;gap:6px}
+.sc .lk small{font:700 11px 'Noto Sans KR';color:#fff;background:rgba(0,0,0,.6);border-radius:6px;padding:2px 8px}
+.nav{position:absolute;top:50%;z-index:2;width:44px;height:44px;margin-top:-22px;border-radius:50%;background:rgba(22,18,30,.9);border:2px solid var(--line);color:var(--gold);font:900 30px/36px 'Noto Sans KR';box-shadow:0 6px 18px rgba(0,0,0,.5);transition:opacity .2s}
+.nav.l{left:max(8px,calc(50vw - 580px))}.nav.r{right:max(8px,calc(50vw - 580px))}
+.nav.off{opacity:0;pointer-events:none}
+.dots{display:flex;justify-content:center;gap:8px;margin-top:4px}
+.dots i{width:9px;height:9px;border-radius:50%;background:rgba(255,255,255,.2)}
+.dots i.on{background:rgba(242,199,92,.6)}.dots i.me{background:var(--gold);box-shadow:0 0 8px var(--gold)}
 .sc{position:relative;text-align:left;border-radius:16px;overflow:hidden;background:#1a1522;border:2px solid rgba(242,199,92,.3);padding:0;transition:transform .15s,border-color .15s;box-shadow:0 10px 24px rgba(0,0,0,.45)}
 .sc:hover{transform:translateY(-4px);border-color:var(--gold)}
 .sc img{display:block;width:100%;aspect-ratio:16/10;object-fit:cover;background:#223}
@@ -155,11 +175,37 @@ button{font-family:inherit;cursor:pointer;border:0;color:inherit}
 .tg{width:64px;height:32px;border-radius:16px;background:#3a3448;position:relative;transition:background .2s;flex:none}
 .tg::after{content:'';position:absolute;left:4px;top:4px;width:24px;height:24px;border-radius:50%;background:#fff;transition:left .2s}
 .tg.on{background:linear-gradient(180deg,#ffd76a,#d39a2a)}.tg.on::after{left:36px}
-@media (max-width:900px){.stg{grid-template-columns:repeat(3,1fr)}}
-@media (max-width:560px){.stg{grid-template-columns:repeat(2,1fr)}}
-@media (max-height:560px){.crest{width:min(46vh,300px)}.logo.big{font-size:min(16vh,13vw)}.home-btns{flex-direction:row;flex-wrap:wrap;justify-content:center;width:min(720px,94vw);margin-top:18px}.home-btns .btn{width:auto;flex:1 1 150px;padding:10px 14px}.tag{display:none}.col .btn{min-width:200px;padding:10px 20px}.panel{padding:18px 24px}.panel h2{font-size:34px}}
-#load{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:#0b1520;z-index:20;font:400 32px 'Black Han Sans';color:var(--gold);transition:opacity .5s}
-#load.fade{opacity:0;pointer-events:none}
+@media (max-height:560px){.stgs .story{display:none}.trk-wrap{margin-top:4px}.stg{padding-top:8px;padding-bottom:10px}.node{width:165px}.sc .in{padding:6px 8px 8px}.crest{width:min(46vh,300px)}.logo.big{font-size:min(16vh,13vw)}.home-btns{flex-direction:row;flex-wrap:wrap;justify-content:center;width:min(720px,94vw);margin-top:18px}.home-btns .btn{width:auto;flex:1 1 150px;padding:10px 14px}.tag{display:none}.col .btn{min-width:200px;padding:10px 20px}.panel{padding:18px 24px}.panel h2{font-size:34px}}
+/* 첫 로딩 화면 */
+#load{position:fixed;inset:0;z-index:20;overflow:hidden;display:flex;flex-direction:column;align-items:center;justify-content:center;color:var(--gold);background:radial-gradient(ellipse 70% 55% at 50% 42%,#3a2a5a 0%,#1a1430 45%,#090a16 100%);transition:opacity .7s,visibility .7s}
+#load.fade{opacity:0;visibility:hidden;pointer-events:none}
+#load .stars{position:absolute;inset:0;opacity:.75;background-image:radial-gradient(1.5px 1.5px at 12% 18%,#fff,transparent),radial-gradient(1px 1px at 28% 8%,#fff,transparent),radial-gradient(1.5px 1.5px at 44% 22%,#ffe9b0,transparent),radial-gradient(1px 1px at 63% 12%,#fff,transparent),radial-gradient(2px 2px at 78% 26%,#d8c8ff,transparent),radial-gradient(1px 1px at 90% 9%,#fff,transparent),radial-gradient(1px 1px at 8% 38%,#fff,transparent),radial-gradient(1.5px 1.5px at 94% 40%,#fff,transparent),radial-gradient(1px 1px at 55% 4%,#fff,transparent),radial-gradient(1px 1px at 35% 34%,#fff,transparent);animation:twk 4s ease-in-out infinite alternate}
+@keyframes twk{to{opacity:.35}}
+#load .glow{position:absolute;left:50%;top:40%;width:80vmin;height:80vmin;transform:translate(-50%,-50%);background:radial-gradient(circle,rgba(242,199,92,.28),rgba(160,90,255,.12) 40%,transparent 68%);animation:pulse 3.2s ease-in-out infinite}
+@keyframes pulse{50%{transform:translate(-50%,-50%) scale(1.08);opacity:.75}}
+#load .land{position:absolute;left:0;right:0;bottom:0;width:100%;height:34vh;min-height:140px}
+#load .mist{position:absolute;left:-20%;right:-20%;bottom:6vh;height:16vh;background:radial-gradient(ellipse at 30% 50%,rgba(190,170,255,.16),transparent 60%),radial-gradient(ellipse at 70% 60%,rgba(255,220,170,.12),transparent 60%);filter:blur(8px);animation:drift 14s ease-in-out infinite alternate}
+@keyframes drift{to{transform:translateX(8%)}}
+#load .emb{position:absolute;inset:0;pointer-events:none}
+#load .emb i{position:absolute;bottom:-10px;width:4px;height:4px;border-radius:50%;background:#ffc25a;box-shadow:0 0 8px 2px rgba(255,170,60,.8);animation:emb linear infinite;opacity:0}
+@keyframes emb{0%{transform:translate(0,0);opacity:0}10%{opacity:1}100%{transform:translate(var(--dx),-80vh);opacity:0}}
+#load .mid{position:relative;display:flex;flex-direction:column;align-items:center;margin-top:-6vh}
+#load .em{position:relative;width:clamp(120px,20vmin,170px);aspect-ratio:1;display:flex;align-items:center;justify-content:center}
+#load .em svg{position:absolute;inset:-22%;width:144%;height:144%;animation:spin 24s linear infinite}
+#load .em svg.r2{inset:-8%;width:116%;height:116%;animation-direction:reverse;animation-duration:14s}
+#load .em .sh{position:relative;inset:auto;width:62%;height:auto;animation:bob 3s ease-in-out infinite;filter:drop-shadow(0 6px 18px rgba(0,0,0,.6)) drop-shadow(0 0 22px rgba(242,199,92,.45))}
+@keyframes bob{50%{transform:translateY(-6px)}}
+#load h1{margin-top:clamp(14px,3vh,26px);font:400 clamp(54px,10vmin,96px)/1 'Black Han Sans',sans-serif;font-weight:900;letter-spacing:8px;padding-left:8px;background:linear-gradient(100deg,#b8762e 0%,#f2c75c 30%,#fffbe2 45%,#f2c75c 60%,#b8762e 100%);background-size:260% 100%;-webkit-background-clip:text;background-clip:text;color:transparent;filter:drop-shadow(0 4px 0 #4a2a08);animation:shine 3s ease-in-out infinite}
+#load .en2{margin-top:10px;font:900 13px 'Noto Sans KR',sans-serif;letter-spacing:12px;padding-left:12px;color:#efdcae;opacity:.85}
+#load .bar{margin-top:clamp(18px,4vh,34px);width:min(360px,70vw);height:10px;border-radius:6px;background:rgba(0,0,0,.45);border:1px solid rgba(242,199,92,.45);overflow:hidden;box-shadow:0 0 18px rgba(0,0,0,.5)}
+#load .bar b{display:block;height:100%;width:4%;border-radius:6px;background:linear-gradient(90deg,#b8762e,#f2c75c,#fff3c4);box-shadow:0 0 12px rgba(242,199,92,.8);transition:width .35s ease-out;position:relative;overflow:hidden}
+#load .bar b::after{content:'';position:absolute;inset:0;background:linear-gradient(90deg,transparent,rgba(255,255,255,.7),transparent);transform:translateX(-100%);animation:sh 1.2s linear infinite}
+@keyframes sh{to{transform:translateX(100%)}}
+#load .msg{margin-top:12px;min-height:20px;font:500 13px 'Noto Sans KR',sans-serif;color:#d8cdb0;text-shadow:0 2px 6px #000;text-align:center;padding:0 20px;transition:opacity .3s}
+#load .msg em{font-style:normal;color:var(--gold);font-weight:900;margin-right:6px}
+#load .by{position:absolute;bottom:calc(16px + env(safe-area-inset-bottom));left:0;right:0;text-align:center;font:500 14px 'Noto Sans KR',sans-serif;letter-spacing:3px;color:rgba(255,240,210,.8);text-shadow:0 2px 6px #000}
+#load .by b{color:var(--gold);font-weight:900}
+@media (max-height:480px){#load .land{height:24vh;min-height:90px}#load .em{width:90px}#load h1{font-size:46px;margin-top:10px}#load .bar{margin-top:14px}#load .mid{margin-top:-4vh}}
 @media (max-width:700px){
   .stat{font-size:17px;padding:4px 10px 4px 6px}.stat svg{width:22px;height:22px}
   #tc{top:58px}#waveT{font-size:13px}
@@ -196,11 +242,54 @@ button{font-family:inherit;cursor:pointer;border:0;color:inherit}
 <div id="banner"></div>
 <div id="hint"></div>
 <div id="menu" class="on"></div>
-<div id="load">룬 가드</div>
+<div id="load">
+  <div class="stars"></div><div class="glow"></div>
+  <svg class="land" viewBox="0 0 1200 300" preserveAspectRatio="none" aria-hidden="true">
+    <defs><linearGradient id="lg1" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2a2048"/><stop offset="1" stop-color="#120e22"/></linearGradient><linearGradient id="lg2" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1a142e"/><stop offset="1" stop-color="#07060e"/></linearGradient></defs>
+    <path d="M0 170 L90 120 L170 150 L260 90 L340 140 L430 110 L520 150 L610 100 L700 140 L790 95 L880 135 L980 105 L1080 145 L1200 115 V300 H0Z" fill="url(#lg1)" opacity=".85"/>
+    <path d="M0 230 Q150 190 300 215 T600 205 T900 220 T1200 200 V300 H0Z" fill="url(#lg2)"/>
+    <g fill="#07060e"><rect x="560" y="150" width="80" height="70"/><rect x="545" y="120" width="26" height="100"/><rect x="629" y="120" width="26" height="100"/><rect x="588" y="105" width="24" height="60"/><path d="M541 122 L558 92 L575 122Z M625 122 L642 92 L659 122Z M584 107 L600 72 L616 107Z"/><rect x="599" y="56" width="2" height="18"/></g>
+    <path d="M601 57 l16 5 -16 5z" fill="#e2493a"/>
+    <g fill="#ffd27a"><rect x="555" y="150" width="6" height="9" rx="2"/><rect x="639" y="150" width="6" height="9" rx="2"/><rect x="597" y="125" width="6" height="9" rx="2"/><rect x="580" y="178" width="7" height="10" rx="2"/><rect x="613" y="178" width="7" height="10" rx="2"/></g>
+  </svg>
+  <div class="mist"></div>
+  <div class="emb"></div>
+  <div class="mid">
+    <div class="em">
+      <svg viewBox="0 0 200 200" aria-hidden="true"><circle cx="100" cy="100" r="94" fill="none" stroke="rgba(242,199,92,.5)" stroke-width="1.5" stroke-dasharray="2 8"/><circle cx="100" cy="100" r="86" fill="none" stroke="rgba(242,199,92,.3)" stroke-width="1"/><g stroke="#f2c75c" stroke-width="2" fill="none"><path d="M96 4 L100 14 L104 4"/><path d="M96 196 L100 186 L104 196"/><path d="M4 96 L14 100 L4 104"/><path d="M196 96 L186 100 L196 104"/></g></svg>
+      <svg class="r2" viewBox="0 0 200 200" aria-hidden="true"><circle cx="100" cy="100" r="92" fill="none" stroke="rgba(190,140,255,.55)" stroke-width="2" stroke-dasharray="26 10 4 10"/></svg>
+      <svg class="sh" viewBox="0 0 100 116" aria-hidden="true"><defs><linearGradient id="sg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff1b8"/><stop offset=".45" stop-color="#f2c75c"/><stop offset="1" stop-color="#9a6320"/></linearGradient><linearGradient id="sp" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#4a2a7a"/><stop offset="1" stop-color="#1e1036"/></linearGradient><radialGradient id="rg"><stop offset="0" stop-color="#f0c8ff"/><stop offset="1" stop-color="#a050ff"/></radialGradient></defs><path d="M50 3 L94 18 V54 C94 84 74 104 50 113 C26 104 6 84 6 54 V18 Z" fill="url(#sg)"/><path d="M50 13 L85 25 V54 C85 78 69 94 50 102 C31 94 15 78 15 54 V25 Z" fill="url(#sp)"/><g stroke="url(#rg)" stroke-width="6" stroke-linecap="round" stroke-linejoin="round" fill="none"><path d="M50 30 V86"/><path d="M33 44 L50 58 L67 44"/><path d="M38 70 L50 60 L62 70"/></g></svg>
+    </div>
+    <h1>룬 가드</h1>
+    <div class="en2">RUNE GUARD</div>
+    <div class="bar"><b id="lbar"></b></div>
+    <div class="msg" id="lmsg">마법진을 펼치는 중...</div>
+  </div>
+  <div class="by">made by <b>Arizin</b></div>
+</div>
+<script>
+// 로딩 화면: 불씨를 띄우고, 게임이 다 불러올 때까지 진행 막대를 천천히 채운다(완료는 game.js가 알린다).
+(function(){
+  const L=document.getElementById('load'),E=L.querySelector('.emb'),bar=document.getElementById('lbar'),msg=document.getElementById('lmsg');
+  for(let i=0;i<26;i++){const e=document.createElement('i');e.style.left=(Math.random()*100)+'%';e.style.setProperty('--dx',(Math.random()*80-40)+'px');e.style.animationDuration=(5+Math.random()*6)+'s';e.style.animationDelay=(-Math.random()*10)+'s';const s=2+Math.random()*3;e.style.width=e.style.height=s+'px';E.appendChild(e);}
+  const tips=['<em>팁</em>대포탑은 몰려오는 적 무리에 강합니다','<em>팁</em>마법탑은 갑옷 입은 적의 방어를 무시합니다','<em>팁</em>서리탑 옆에 탑을 세우면 효과가 커집니다','<em>팁</em>다음 웨이브를 일찍 부르면 골드를 더 받습니다','<em>팁</em>일시정지 메뉴에서 저장하고 나갈 수 있습니다'];
+  let p=4,ti=0;window.__loadT0=performance.now();
+  window.__loadProg=v=>{p=Math.max(p,v);bar.style.width=p+'%';};
+  const iv=setInterval(()=>{if(L.classList.contains('fade')){clearInterval(iv);return;}if(p<88){p+=(88-p)*.08;bar.style.width=p+'%';}},120);
+  setTimeout(function nx(){if(L.classList.contains('fade')||window.__loadErr)return;msg.style.opacity=0;setTimeout(()=>{msg.innerHTML=tips[ti++%tips.length];msg.style.opacity=1;},300);setTimeout(nx,2600);},900);
+})();
+</script>
 <script type="importmap">
 {"imports":{"three":"./vendor/three/build/three.module.js","three/addons/":"./vendor/three/examples/jsm/"}}
 </script>
 <script type="module" src="./js/game.js"></script>
-<script>if('serviceWorker' in navigator&&location.protocol==='https:'&&!window.Capacitor)addEventListener('load',()=>navigator.serviceWorker.register('./sw.js').catch(()=>{}));</script>
+<script>
+// 예전 버전이 캐시에서 떴다면, 새 서비스 워커가 자리를 잡는 순간 한 번 새로고침해 최신 버전을 띄운다.
+if('serviceWorker' in navigator&&location.protocol==='https:'&&!window.Capacitor){
+  const had=!!navigator.serviceWorker.controller;let done=false;
+  navigator.serviceWorker.addEventListener('controllerchange',()=>{if(had&&!done){done=true;location.reload();}});
+  addEventListener('load',()=>navigator.serviceWorker.register('./sw.js',{updateViaCache:'none'}).then(r=>r.update()).catch(()=>{}));
+}
+</script>
 </body>
 </html>
