@@ -793,9 +793,9 @@ function renderRadial() {
 }
 function updTip() {
   if (!sel) return; const t = sel.tower; let html = '', r = 0;
-  if (armed && armed.startsWith('b:')) { const ty = armed.slice(2); html = towerTip(ty, 0, `<div class="hint">${isTouchDev ? '한 번 더 누르면 건설합니다.' : '클릭하면 건설합니다. 숫자키 1~4로도 지을 수 있습니다.'}</div>`); r = TOWERS[ty].lv[0].r; }
-  else if (t && armed === 'up' && t.lv < 2) { html = towerTip(t.type, t.lv + 1, `<div class="hint">${isTouchDev ? '한 번 더 누르면 강화합니다.' : '클릭하면 강화합니다. U 키로도 됩니다.'}</div>`); r = TOWERS[t.type].lv[t.lv + 1].r; }
-  else if (t && armed === 'sell') { html = `<h3>탑 판매</h3><p>사용한 금액의 70%인 ${Math.floor(t.spent * .7)}골드를 돌려받습니다.${isTouchDev ? ' 한 번 더 누르면 판매합니다.' : ''}</p>`; r = TOWERS[t.type].lv[t.lv].r; }
+  if (armed && armed.startsWith('b:')) { const ty = armed.slice(2); html = towerTip(ty, 0, `<div class="hint">한 번 더 누르면 건설합니다.</div>`); r = TOWERS[ty].lv[0].r; }
+  else if (t && armed === 'up' && t.lv < 2) { html = towerTip(t.type, t.lv + 1, `<div class="hint">한 번 더 누르면 강화합니다.</div>`); r = TOWERS[t.type].lv[t.lv + 1].r; }
+  else if (t && armed === 'sell') { html = `<h3>탑 판매</h3><p>사용한 금액의 70%인 ${Math.floor(t.spent * .7)}골드를 돌려받습니다. 한 번 더 누르면 판매합니다.</p>`; r = TOWERS[t.type].lv[t.lv].r; }
   else if (t) { html = towerTip(t.type, t.lv); r = TOWERS[t.type].lv[t.lv].r; }
   // 빈 터만 고른 상태에서는 설명을 띄우지 않는다(버튼을 고르면 그 탑 설명이 나온다).
   if (!html) { tip.classList.remove('on'); showRange(null); return; }
@@ -808,7 +808,6 @@ function placeTip() {
   const left = p.x + gap + w <= VW - 8 || p.x < VW / 2 ? p.x + gap : p.x - gap - w;
   tip.style.transform = `translate(${Math.round(clamp(left, 8, VW - w - 8))}px,${Math.round(clamp(p.y - h / 2, hudTop() + 6, VH - h - 8))}px)`;
 }
-const isTouchDev = matchMedia('(pointer:coarse)').matches;
 radial.addEventListener('pointerover', e => { const b = e.target.closest('[data-act]'); if (b && e.pointerType === 'mouse' && armed !== b.dataset.act) { armed = b.dataset.act; radial.querySelectorAll('.ro').forEach(x => x.classList.toggle('arm', x === b)); updTip(); } });
 radial.addEventListener('pointerout', e => { const b = e.target.closest('[data-act]'); if (b && e.pointerType === 'mouse' && !b.contains(e.relatedTarget)) { armed = null; b.classList.remove('arm'); updTip(); } });
 radial.addEventListener('click', e => { const b = e.target.closest('[data-act]'); if (!b || !sel) return; const a = b.dataset.act; au();
@@ -827,14 +826,14 @@ function hudUpdate(dt) {
   if (bannerT > 0) { bannerT -= dt; if (bannerT <= 0) H$.banner.classList.remove('on'); }
   if (state !== 'play' || !G) return;
   setT(H$.lives, String(G.lives)); setT(H$.gold, String(Math.floor(G.gold))); setT(H$.wn, String(G.wave)); setT(H$.wt, String(G.waves.length)); setT(H$.sn, '스테이지 ' + (G.mi + 1));
-  const n = H$.next; if (G.phase === 'ready') { setT(n, '전투 시작<small>Space</small>'); n.classList.remove('hide'); setT(H$.prev, '첫 웨이브: ' + waveText(0)); }
+  const n = H$.next; if (G.phase === 'ready') { setT(n, '전투 시작'); n.classList.remove('hide'); setT(H$.prev, '첫 웨이브: ' + waveText(0)); }
   else if (G.phase === 'wait') { setT(n, `다음 웨이브 ${Math.ceil(G.nextIn)}초<small>지금 부르면 +${Math.ceil(G.nextIn)}골드</small>`); n.classList.remove('hide'); setT(H$.prev, '다음: ' + waveText(G.wave)); }
   else { n.classList.add('hide'); setT(H$.prev, G.phase === 'done' ? '남은 적을 모두 물리치십시오' : ''); }
   H$.prev.classList.toggle('hide', !H$.prev._s);
   if (sel && radial._gold !== Math.floor(G.gold)) { radial._gold = Math.floor(G.gold); const t = sel.tower; radial.querySelectorAll('.ro[data-act]').forEach(b => { const a = b.dataset.act; const c = a.startsWith('b:') ? TOWERS[a.slice(2)].lv[0].c : a === 'up' && t && t.lv < 2 ? TOWERS[t.type].lv[t.lv + 1].c : 0; b.classList.toggle('no', G.gold < c); }); }
   if (sel) { const p = radialPos(); radial.style.transform = `translate(${Math.round(p.x)}px,${Math.round(p.y)}px)`; placeTip(); }
   updSpellBtns();
-  H$.hint.classList.toggle('on', G.built === 0 && G.phase === 'ready' && !sel); if (G.built === 0) setT(H$.hint, isTouchDev ? '길 옆의 빈 터를 눌러 탑을 세우세요' : '길 옆의 빈 터를 클릭해 탑을 세우세요. 드래그로 화면 이동, 휠로 확대');
+  H$.hint.classList.toggle('on', G.built === 0 && G.phase === 'ready' && !sel); if (G.built === 0) setT(H$.hint, '길 옆의 빈 터를 눌러 탑을 세우세요');
 }
 function updSpellBtns() { if (!G) return; document.querySelectorAll('.spell').forEach(b => { const k = b.dataset.s, c = G.cd[k]; b.style.setProperty('--p', (c / CDMAX[k] * 100) + '%'); b.querySelector('.t').textContent = c > 0 ? Math.ceil(c) : ''; b.classList.toggle('act', spellMode === k); }); }
 function toggleSpell(k) { if (!G || G.cd[k] > 0) { sfx('no'); return; } spellMode = spellMode === k ? null : k; sel = null; renderRadial(); spellRing.visible = false; if (spellMode) { spellRing.material.color.set(k === 'meteor' ? '#ffb060' : '#8fd8ff'); spellRing.scale.setScalar(k === 'meteor' ? 3.6 : 5); } updSpellBtns(); }
@@ -1037,10 +1036,10 @@ function showHelp() {
   showMenu(`<div class="panel"><h2>플레이 방법</h2><div class="help">
   <div><img alt="" src="${THUMB.archer0}"><span><b>탑 세우기</b> 길 옆의 빈 터를 누르면 탑 4종이 나옵니다. 탑을 다시 누르면 강화(최대 3단계)하거나 판매할 수 있습니다.</span></div>
   <div><img alt="" src="${THUMB.mage1}"><span><b>상성</b> 대포탑은 무리에, 마법탑은 갑옷 입은 적에, 서리탑은 빠른 적에 강합니다. 대포탑은 박쥐와 망령을 못 맞힙니다.</span></div>
-  <div><img alt="" src="${THUMB.frost2}"><span><b>마법</b> 왼쪽 아래 운석(Q)과 번개(W)를 누른 뒤 땅을 고르면 강력한 마법이 떨어집니다. 쓰고 나면 재사용 대기 시간이 있습니다.</span></div>
+  <div><img alt="" src="${THUMB.frost2}"><span><b>마법</b> 왼쪽 아래 운석과 번개 버튼을 누른 뒤 땅을 고르면 강력한 마법이 떨어집니다. 쓰고 나면 재사용 대기 시간이 있습니다.</span></div>
   <div><img alt="" src="${THUMB.cannon2}"><span><b>스테이지</b> 모두 10개 스테이지가 있고, 마지막 웨이브에는 보스가 나옵니다. 다음 웨이브를 일찍 부르면 골드를 더 받습니다.</span></div>
   <div><img alt="" src="${THUMB.archer2}"><span><b>저장</b> 일시정지 메뉴의 저장하고 나가기를 누르면 메인 화면의 이어하기로 이어서 할 수 있습니다. 앱을 닫거나 다른 앱으로 넘어가도 자동 저장됩니다.</span></div>
-  <div><img alt="" src="${THUMB.mage2}"><span><b>조작</b> 드래그로 화면 이동, 휠 또는 두 손가락으로 확대. Space 다음 웨이브, F 배속, Esc 일시정지, 1~4 빠른 건설, U 강화, M 소리.</span></div>
+  <div><img alt="" src="${THUMB.mage2}"><span><b>조작</b> 화면을 끌어서 이동하고, 두 손가락으로 벌리거나 오므려 확대, 축소합니다. 오른쪽 위 버튼으로 배속, 소리, 일시정지를 바꿉니다.</span></div>
   </div><button class="btn" data-a="${backTo}">돌아가기</button></div>`);
 }
 function showSettings() {
