@@ -83,18 +83,69 @@ const STAGES = [
   { id: 's9', n: '불의 화산', sub: '용암이 흐르는 화산 지대. 망령들이 하늘을 뒤덮습니다.', theme: 'volcano', waves: 13, gold: 380, hm: 1.4, path: mz(P_RIDGE) },
   { id: 's10', n: '어둠의 균열', sub: '모든 괴물이 태어난 곳. 균열의 군주를 쓰러뜨리십시오.', theme: 'rift', waves: 15, gold: 400, hm: 1.75, path: mz(P_MARSH) },
 ];
+// 11~50 스테이지: 10개씩 4개 장(章)을 더한다. 같은 자리(k)의 1장 스테이지를 기준으로 장이 오를수록 적이 단단해지고 웨이브가 늘며, 시작 골드도 늘린다.
+const mx = p => p.map(([x, z]) => [-x, z]).reverse();
+const PATHS = [P_VALE, P_COAST, P_CANYON, P_MARSH, P_RIDGE, P_PASS].flatMap(p => [p, mz(p), mx(p), mz(mx(p))]);
+// 봇 시험에서 길 모양 때문에 유독 어려웠던 스테이지는 길을 바꿔 둔다(스테이지 번호: PATHS 순번).
+const PATH_FIX = { 26: 2, 28: 2, 39: 5, 48: 5 };
+const CHAPTERS = ['균열의 시작', '돌아온 그림자', '잊힌 왕국', '불타는 대지', '균열의 심장'];
+[
+  ['grass', '햇살 들판', '봄볕이 가득한 들판에 다시 균열이 열렸습니다.'],
+  ['beach', '산호 만', '산호초가 빛나는 만. 바닷바람을 타고 박쥐 떼가 몰려옵니다.'],
+  ['autumn', '황금 들녘', '추수를 앞둔 들녘. 늑대 무리가 곡식 사이로 달려듭니다.'],
+  ['desert', '모래 폭풍 사막', '앞이 보이지 않는 모래 폭풍 속에서 오크가 진군합니다.'],
+  ['swamp', '썩은 갈대밭', '갈대 사이로 주술사들이 숨어 괴물을 치료합니다.'],
+  ['mountain', '독수리 봉우리', '독수리가 맴도는 봉우리. 해골 기사들이 절벽을 오릅니다.'],
+  ['battle', '무너진 요새', '무너진 요새 터에 적의 깃발이 다시 올랐습니다.'],
+  ['snow', '서리 호수', '얼어붙은 호수 위로 트롤이 성큼성큼 건너옵니다.'],
+  ['volcano', '재의 계곡', '잿더미가 내리는 계곡. 망령들이 연기 속에서 나타납니다.'],
+  ['rift', '보랏빛 심연', '균열의 군주가 다시 깨어났습니다. 심연을 봉인하십시오.'],
+  ['beach', '난파선 해변', '부서진 배들이 쌓인 해변. 파도 소리에 적의 발소리가 섞입니다.'],
+  ['grass', '풍차 언덕', '풍차가 도는 언덕 마을. 고블린 무리가 밀을 노립니다.'],
+  ['mountain', '구름 다리', '구름 위로 이어진 산길. 한 번 뚫리면 마을까지 막을 곳이 없습니다.'],
+  ['autumn', '여우 숲', '여우불이 떠도는 숲. 늑대와 박쥐가 함께 몰려옵니다.'],
+  ['desert', '태양 신전', '모래에 묻힌 신전. 갑옷 입은 오크들이 신전을 지킵니다.'],
+  ['snow', '빙하 입구', '빙하가 갈라진 입구. 차가운 바람 속에서 골렘이 깨어납니다.'],
+  ['swamp', '버섯 늪', '독버섯이 자라는 늪. 주술사의 노래가 끊이지 않습니다.'],
+  ['battle', '깃발 평원', '수많은 깃발이 꽂힌 평원. 대군이 끝없이 이어집니다.'],
+  ['volcano', '용암 강', '용암이 강처럼 흐르는 땅. 하늘에서 망령이 내려옵니다.'],
+  ['rift', '뒤틀린 성소', '균열에 삼켜진 옛 성소. 군주의 군대가 성소를 지킵니다.'],
+  ['autumn', '낙엽 성터', '낙엽에 덮인 옛 성터. 해골 기사들이 성을 되찾으려 합니다.'],
+  ['desert', '오아시스', '사막의 유일한 샘. 적들이 물길을 끊으려 몰려옵니다.'],
+  ['grass', '왕의 정원', '왕궁 뒤뜰까지 괴물이 밀려왔습니다. 정원을 지키십시오.'],
+  ['swamp', '검은 습지', '빛조차 가라앉는 습지. 트롤이 진흙을 헤치고 다가옵니다.'],
+  ['beach', '폭풍 곶', '폭풍이 몰아치는 곶. 박쥐와 망령이 비구름을 타고 옵니다.'],
+  ['battle', '피의 능선', '수많은 전투가 벌어진 능선. 적이 가장 많이 모이는 곳입니다.'],
+  ['mountain', '거인의 계단', '거인이 깎았다는 계단 길. 골렘 두 마리가 함께 내려옵니다.'],
+  ['volcano', '불꽃 요새', '화산 속 적의 요새. 불길 속에서 끝없이 병사가 나옵니다.'],
+  ['snow', '눈보라 성벽', '왕국 북쪽 마지막 성벽. 눈보라가 시야를 가립니다.'],
+  ['rift', '균열의 문', '균열 너머로 이어진 문이 열렸습니다. 반드시 닫아야 합니다.'],
+  ['grass', '마지막 마을', '왕국에 남은 마지막 마을. 사람들이 성채만 바라보고 있습니다.'],
+  ['snow', '얼어붙은 왕관', '얼음에 갇힌 옛 왕의 무덤. 망자들이 깨어났습니다.'],
+  ['desert', '모래 왕릉', '모래 속 왕릉에서 해골 기사단이 쏟아져 나옵니다.'],
+  ['beach', '검은 파도', '바다마저 검게 물들었습니다. 해안선을 끝까지 지키십시오.'],
+  ['mountain', '하늘 성채', '구름 위의 성채. 날개 달린 적들이 하늘을 덮습니다.'],
+  ['swamp', '망자의 늪', '죽은 자들이 걷는 늪. 쓰러뜨려도 끝없이 다시 옵니다.'],
+  ['autumn', '붉은 달 숲', '붉은 달이 뜬 밤의 숲. 괴물들이 가장 사나워지는 때입니다.'],
+  ['battle', '최후의 전장', '왕국의 운명이 걸린 마지막 전투가 시작됩니다.'],
+  ['volcano', '불타는 왕좌', '군주가 앉아 있던 불의 왕좌. 마지막 수문장이 기다립니다.'],
+  ['rift', '균열의 심장', '모든 균열이 시작된 곳. 군주를 쓰러뜨리고 왕국을 구하십시오.'],
+].forEach(([theme, n, sub], j) => {
+  const i = 10 + j, c = Math.floor(i / 10), k = i % 10, b = STAGES[k];
+  STAGES.push({ id: 's' + (i + 1), n, sub, theme, waves: Math.min(15, b.waves + Math.ceil(c / 2)), gold: b.gold + c * 80, hm: +(b.hm * (1 + c * (k === 9 ? .015 : .06))).toFixed(3), d: Math.min(9, k + c), path: PATHS[PATH_FIX[i + 1] ?? (k === 9 ? [7, 14, 6, 15][c - 1] : (k * 5 + c * 7 + 3) % PATHS.length)] });
+});
 // 스테이지의 웨이브 목록을 만든다. 앞 스테이지는 쉬운 틀까지만 쓰고, 뒤로 갈수록 수가 늘고 새 적이 섞인다.
 function stageWaves(si) {
-  const N = STAGES[si].waves, maxT = Math.min(11, 5 + si), out = [];
+  const N = STAGES[si].waves, d = STAGES[si].d ?? si, maxT = Math.min(11, 5 + d), out = [];
   for (let w = 0; w < N - 1; w++) {
-    const ti = Math.min(11, Math.round(w * maxT / Math.max(1, N - 2))), cm = 1 + si * .06 + Math.max(0, w - 10) * .08, grp = [];
+    const ti = Math.min(11, Math.round(w * maxT / Math.max(1, N - 2))), cm = 1 + d * .06 + Math.max(0, w - 10) * .08, grp = [];
     for (const [t, n, gap, dl] of WAVES[ti]) {
-      const c = Math.max(1, Math.round(n * cm)), sub = t === 'orc' && si >= 4 ? 'skeleton' : t === 'bat' && si >= 6 ? 'wraith' : null;
+      const c = Math.max(1, Math.round(n * cm)), sub = t === 'orc' && d >= 4 ? 'skeleton' : t === 'bat' && d >= 6 ? 'wraith' : null;
       if (sub && c > 1) { grp.push([t, Math.ceil(c / 2), gap * 2, dl], [sub, Math.floor(c / 2), gap * 2, dl + gap]); } else grp.push([t, c, gap, dl]);
     }
     out.push(grp);
   }
-  out.push(BOSSW[si]); return out;
+  out.push(BOSSW[si % 10]); return out;
 }
 const THEMES = {
   grass: { g1: '#7cbf4a', g2: '#5e9e38', hill: '#9ab85e', edge: '#6a8a3a', dirt: '#b48c5a', sand: '#e6d39a', deep: '#2f7a8e', water: '#2a9ad0', fog: '#a8dcf2', rock: '#8e8a84', road: '#ffffff', sun: ['#fff2d8', 2.6], hemi: ['#ffffff', '#5a6a40', 1.15], exp: 1, roof: '#3a5ab0' },
@@ -986,7 +1037,7 @@ const LOCK = '<svg viewBox="0 0 24 24"><rect x="5" y="10" width="14" height="11"
 const SOUND_SVG = on => `<svg viewBox="0 0 24 24"><path d="M4 9h4l5-4v14l-5-4H4z" fill="#fff"/>${on ? '<path d="M16 8.5a5 5 0 0 1 0 7M18.5 6a8.5 8.5 0 0 1 0 12" stroke="#fff" stroke-width="2" fill="none" stroke-linecap="round"/>' : '<path d="M16 9l6 6M22 9l-6 6" stroke="#fff" stroke-width="2" stroke-linecap="round"/>'}</svg>`;
 const CREST = `<svg viewBox="0 0 200 200" class="rr"><circle cx="100" cy="100" r="92" fill="none" stroke="rgba(242,199,92,.55)" stroke-width="2" stroke-dasharray="3 7"/><circle cx="100" cy="100" r="80" fill="none" stroke="rgba(242,199,92,.35)" stroke-width="1.5"/>${Array.from({ length: 12 }, (_, k) => { const a = k / 12 * 6.283, x = 100 + Math.cos(a) * 86, y = 100 + Math.sin(a) * 86; return `<path d="M${x - 4} ${y - 5}L${x} ${y + 5}L${x + 4} ${y - 5}" transform="rotate(${k * 30 + 90} ${x} ${y})" stroke="#f2c75c" stroke-width="1.6" fill="none"/>`; }).join('')}</svg>
   <svg viewBox="0 0 200 200" class="rr rr2"><circle cx="100" cy="100" r="70" fill="none" stroke="rgba(190,140,255,.5)" stroke-width="1.5" stroke-dasharray="20 8 4 8"/></svg>`;
-const MAPIMG = {};
+const MAPIMG = {}, BLANK_IMG = "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7";
 function mapThumb(mi) {
   if (MAPIMG[mi]) return MAPIMG[mi]; const M = STAGES[mi], T = THEMES[M.theme], c = document.createElement('canvas'); c.width = 320; c.height = 200; const x = c.getContext('2d'), s = 5, cx = 160, cy = 100;
   const g = x.createLinearGradient(0, 0, 0, 200); g.addColorStop(0, T.water); g.addColorStop(1, T.lava ? T.water : T.deep); x.fillStyle = g; x.fillRect(0, 0, 320, 200);
@@ -1014,11 +1065,11 @@ function showMain() {
 function showStages() {
   toTitleWorld(); const total = STAGES.reduce((a, s) => a + (SV.stars[s.id] || 0), 0);
   let cur = 0; while (cur + 1 < STAGES.length && unlocked(cur + 1)) cur++;
-  const cards = STAGES.map((m, i) => { const lk = !unlocked(i), st = SV.stars[m.id] || 0; return `<div class="node${i === cur && !st ? ' cur' : ''}"><button class="sc${lk ? ' lock' : ''}" data-a="${lk ? 'locked' : 'map'}" data-v="${i}"><img alt="" src="${mapThumb(i)}"><span class="no">${i + 1}</span>${lk ? `<span class="lk">${LOCK}<small>스테이지 ${i} 클리어 시 열림</small></span>` : ''}${i === cur && !st ? '<span class="go">도전</span>' : ''}<div class="in"><b>${m.n}</b><span class="wv">웨이브 ${m.waves}</span>${starRow(st)}</div></button></div>`; }).join('');
-  showMenu(`<div class="scr stgs"><div class="stg-head"><button class="btn alt sm" data-a="main">메인으로</button><h2>스테이지 선택</h2><div class="tot">${STAR(1)}<b>${total}</b>/30</div></div>
+  const cards = STAGES.map((m, i) => { const lk = !unlocked(i), st = SV.stars[m.id] || 0; return `<div class="node${i === cur && !st ? ' cur' : ''}"><button class="sc${lk ? ' lock' : ''}" data-a="${lk ? 'locked' : 'map'}" data-v="${i}"><img alt="" data-mi="${i}" src="${MAPIMG[i] || BLANK_IMG}"><span class="no">${i + 1}</span>${lk ? `<span class="lk">${LOCK}<small>스테이지 ${i} 클리어 시 열림</small></span>` : ''}${i === cur && !st ? '<span class="go">도전</span>' : ''}<div class="in"><b>${m.n}</b><span class="wv">웨이브 ${m.waves}</span>${starRow(st)}</div></button></div>`; }).join('');
+  showMenu(`<div class="scr stgs"><div class="stg-head"><button class="btn alt sm" data-a="main">메인으로</button><h2>스테이지 선택</h2><div class="tot">${STAR(1)}<b>${total}</b>/${STAGES.length * 3}</div></div>
   <p class="story">스테이지 1부터 차례로 깨야 다음 스테이지가 열립니다. 옆으로 밀어 모든 스테이지를 볼 수 있습니다.</p>
   <div class="trk-wrap"><button class="nav l" data-a="scroll" data-v="-1" aria-label="이전">&lsaquo;</button><div class="stg">${cards}</div><button class="nav r" data-a="scroll" data-v="1" aria-label="다음">&rsaquo;</button></div>
-  <div class="dots">${STAGES.map((m, i) => `<i class="${unlocked(i) ? 'on' : ''}${i === cur ? ' me' : ''}"></i>`).join('')}</div></div>`);
+  <div class="chaps">${CHAPTERS.map((t, c) => `<button class="chap${unlocked(c * 10) ? "" : " lock"}" data-a="chap" data-v="${c}"><b>${c + 1}장</b><span>${t}</span></button>`).join("")}</div></div>`);
   const trk = menu.querySelector('.stg');
   // 휠은 가로로 넘기고, 마우스로 끌어도 넘어가게 한다(끈 뒤에는 클릭으로 치지 않는다).
   trk.addEventListener('wheel', e => { if (Math.abs(e.deltaY) > Math.abs(e.deltaX)) { trk.scrollLeft += e.deltaY; e.preventDefault(); } }, { passive: false });
@@ -1028,8 +1079,11 @@ function showStages() {
   addEventListener('pointermove', e => { if (dx === null) return; moved = Math.max(moved, Math.abs(e.clientX - dx)); if (moved > 6) { trk.scrollLeft = sl - (e.clientX - dx); trk.classList.add('drag'); } }, sig);
   addEventListener('pointerup', () => { dx = null; setTimeout(() => trk.classList.remove('drag'), 0); }, sig);
   trk.addEventListener('click', e => { if (moved > 6) { e.stopPropagation(); moved = 0; } }, true);
-  const upd = () => { const max = trk.scrollWidth - trk.clientWidth; menu.querySelector('.nav.l').classList.toggle('off', trk.scrollLeft < 4); menu.querySelector('.nav.r').classList.toggle('off', trk.scrollLeft > max - 4); };
+  const upd = () => { const max = trk.scrollWidth - trk.clientWidth, ci = Math.min(CHAPTERS.length - 1, Math.floor((trk.scrollLeft + trk.clientWidth / 2) / trk.scrollWidth * STAGES.length / 10)); menu.querySelectorAll(".chap").forEach((e, j) => e.classList.toggle("on", j === ci)); menu.querySelector('.nav.l').classList.toggle('off', trk.scrollLeft < 4); menu.querySelector('.nav.r').classList.toggle('off', trk.scrollLeft > max - 4); };
   trk.addEventListener('scroll', upd);
+  // 스테이지가 50개라 지도 그림은 화면에 들어올 때 그린다.
+  const io = new IntersectionObserver(es => { for (const e of es) if (e.isIntersecting) { const im = e.target; im.src = mapThumb(+im.dataset.mi); io.unobserve(im); } }, { root: trk, rootMargin: '0px 600px' });
+  trk.querySelectorAll('img[data-mi]').forEach(im => { if (!MAPIMG[+im.dataset.mi]) io.observe(im); }); ac.signal.addEventListener('abort', () => io.disconnect());
   const c = trk.children[cur]; trk.scrollLeft = Math.max(0, c.offsetLeft - (trk.clientWidth - c.offsetWidth) / 2); upd();
 }
 function showHelp() {
@@ -1037,7 +1091,7 @@ function showHelp() {
   <div><img alt="" src="${THUMB.archer0}"><span><b>탑 세우기</b> 길 옆의 빈 터를 누르면 탑 4종이 나옵니다. 탑을 다시 누르면 강화(최대 3단계)하거나 판매할 수 있습니다.</span></div>
   <div><img alt="" src="${THUMB.mage1}"><span><b>상성</b> 대포탑은 무리에, 마법탑은 갑옷 입은 적에, 서리탑은 빠른 적에 강합니다. 대포탑은 박쥐와 망령을 못 맞힙니다.</span></div>
   <div><img alt="" src="${THUMB.frost2}"><span><b>마법</b> 왼쪽 아래 운석과 번개 버튼을 누른 뒤 땅을 고르면 강력한 마법이 떨어집니다. 쓰고 나면 재사용 대기 시간이 있습니다.</span></div>
-  <div><img alt="" src="${THUMB.cannon2}"><span><b>스테이지</b> 모두 10개 스테이지가 있고, 마지막 웨이브에는 보스가 나옵니다. 다음 웨이브를 일찍 부르면 골드를 더 받습니다.</span></div>
+  <div><img alt="" src="${THUMB.cannon2}"><span><b>스테이지</b> 5개 장, 모두 50개 스테이지가 있고, 마지막 웨이브에는 보스가 나옵니다. 다음 웨이브를 일찍 부르면 골드를 더 받습니다.</span></div>
   <div><img alt="" src="${THUMB.archer2}"><span><b>저장</b> 일시정지 메뉴의 저장하고 나가기를 누르면 메인 화면의 이어하기로 이어서 할 수 있습니다. 앱을 닫거나 다른 앱으로 넘어가도 자동 저장됩니다.</span></div>
   <div><img alt="" src="${THUMB.mage2}"><span><b>조작</b> 화면을 끌어서 이동하고, 두 손가락으로 벌리거나 오므려 확대, 축소합니다. 오른쪽 위 버튼으로 배속, 소리, 일시정지를 바꿉니다.</span></div>
   </div><button class="btn" data-a="${backTo}">돌아가기</button></div>`);
@@ -1083,6 +1137,12 @@ menu.addEventListener('click', e => {
   if (a === 'main') { backTo = 'main'; showMain(); }
   else if (a === 'stages') showStages();
   else if (a === 'map') startMap(+b.dataset.v);
+  else if (a === 'chap') {
+    // 장의 첫 스테이지가 왼쪽 화살표 바로 옆에 오게 한다. 맞춤(snap)은 사용자가 다시 넘길 때 되살린다.
+    const trk = menu.querySelector('.stg'), c = trk.children[+b.dataset.v * 10], back = () => { trk.style.scrollSnapType = ''; };
+    trk.style.scrollSnapType = 'none'; trk.scrollLeft = Math.max(0, c.offsetLeft - 56);
+    for (const ev of ['pointerdown', 'wheel', 'touchstart']) trk.addEventListener(ev, back, { once: true, passive: true });
+  }
   else if (a === 'scroll') {
     // 브라우저마다 부드러운 스크롤 지원이 달라서 직접 움직인다.
     const trk = menu.querySelector('.stg'), s0 = trk.scrollLeft, s1 = clamp(s0 + +b.dataset.v * trk.clientWidth * .8, 0, trk.scrollWidth - trk.clientWidth), t0 = performance.now();
