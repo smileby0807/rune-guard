@@ -919,7 +919,7 @@ function makeAudio(ctx) {
   a.rev.buffer = ir; a.revIn.gain.value = .3; a.revIn.connect(a.rev); a.rev.connect(a.mus);
   return a;
 }
-function au() { if (A) { if (A.ctx.state === 'suspended') A.ctx.resume().catch(() => { }); return; } try { A = makeAudio(new (window.AudioContext || window.webkitAudioContext)()); } catch (e) { A = null; } }
+function au() { if (A) { if (A.ctx.state !== 'running') A.ctx.resume().catch(() => { }); return; } try { A = makeAudio(new (window.AudioContext || window.webkitAudioContext)()); } catch (e) { A = null; } }
 function tone(f0, f1, d, type = 'sine', v = .15, dl = 0, out = A.sfx) { const c = A.ctx, o = c.createOscillator(), g = c.createGain(), t = c.currentTime + dl; o.type = type; o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(Math.max(20, f1), t + d); g.gain.setValueAtTime(v, t); g.gain.exponentialRampToValueAtTime(.001, t + d); o.connect(g); g.connect(out); o.start(t); o.stop(t + d + .02); }
 function noiseAt(t, d, f, type = 'lowpass', v = .3, out = A.sfx, q = 1) { const c = A.ctx, s = c.createBufferSource(), fl = c.createBiquadFilter(), g = c.createGain(); s.buffer = A.nb; fl.type = type; fl.frequency.value = f; fl.Q.value = q; g.gain.setValueAtTime(v, t); g.gain.exponentialRampToValueAtTime(.001, t + d); s.connect(fl); fl.connect(g); g.connect(out); s.start(t, Math.random() * .5); s.stop(t + d + .02); }
 function noise(d, f, type = 'lowpass', v = .3, dl = 0, q = 1) { noiseAt(A.ctx.currentTime + dl, d, f, type, v, A.sfx, q); }
@@ -1060,6 +1060,7 @@ function showMain() {
   <div class="lw"><div class="crest">${CREST}</div><h1 class="logo big">룬 가드</h1></div><div class="en">RUNE GUARD</div><div class="tag">마지막 성채를 지켜라</div>
   <div class="home-btns">${sv ? `<button class="btn" data-a="continue">이어하기<small>스테이지 ${sv.si + 1} ${STAGES[sv.si].n}, 웨이브 ${sv.wave}/${STAGES[sv.si].waves}</small></button>` : ''}
   <button class="btn${sv ? ' alt' : ''}" data-a="stages">게임 시작</button><button class="btn alt" data-a="help">플레이 방법</button><button class="btn alt" data-a="settings">설정</button></div>
+  ${IOS_TIP ? '<p class="ios-tip">아이폰은 Safari의 <b>공유</b> 버튼에서 <b>홈 화면에 추가</b>를 누르면 앱처럼 전체 화면으로 즐길 수 있습니다.</p>' : ''}
   <div class="credit">made by <b>Arizin</b></div></div>`);
 }
 function showStages() {
@@ -1164,6 +1165,18 @@ menu.addEventListener('click', e => {
   else if (a === 'retry') { backTo = 'main'; startMap(G.mi); }
   else if (a === 'next') { backTo = 'main'; startMap(G.mi + 1); }
 });
+// 아이폰 대응: 소리는 손을 뗄 때(touchend) 열어야 확실히 켜지고, 앱 전환 뒤에는 'interrupted' 상태가 되므로 다시 깨운다.
+addEventListener('touchend', au, { passive: true });
+// 앱 목록에서 밀어 닫을 때도 저장한다.
+addEventListener('pagehide', () => { if (state === 'play' && G && !G.over) saveGame(); });
+// 사파리의 두 손가락 확대(페이지 확대)를 막는다. 게임 안 확대는 따로 처리한다.
+for (const ev of ['gesturestart', 'gesturechange']) document.addEventListener(ev, e => e.preventDefault());
+// 세로로 들면 안내 화면이 덮이므로 게임은 멈춰 둔다.
+const PORTRAIT = matchMedia('(orientation: portrait) and (max-width: 820px) and (pointer: coarse)');
+const onOrient = () => { if (PORTRAIT.matches && state === 'play' && G && !G.over && !G.paused) togglePause(); };
+PORTRAIT.addEventListener ? PORTRAIT.addEventListener('change', onOrient) : PORTRAIT.addListener(onOrient);
+const IS_IOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+const IOS_TIP = IS_IOS && !navigator.standalone && !matchMedia('(display-mode: standalone)').matches;
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) { if (state === 'play' && G && !G.over) { saveGame(); if (!G.paused) togglePause(); } if (A && A.ctx.state === 'running') A.ctx.suspend().catch(() => { }); }
   else if (A) A.ctx.resume().catch(() => { });
