@@ -22,8 +22,13 @@ const TOWERS = {
   cannon: { n: '대포탑', d: '포탄이 터지며 주변 지상 적에게 큰 피해를 줍니다. 날아다니는 적은 맞히지 못합니다.', air: 0, dt: 'phys', lv: [{ c: 120, dmg: 26, r: 6.5, rate: 2.1, sp: 2.2 }, { c: 170, dmg: 46, r: 7.1, rate: 1.9, sp: 2.5 }, { c: 240, dmg: 78, r: 7.7, rate: 1.7, sp: 2.9 }] },
   mage: { n: '마법탑', d: '방어구를 무시하는 마력탄을 쏩니다. 갑옷 입은 오크와 트롤에게 강합니다.', air: 1, dt: 'magic', lv: [{ c: 100, dmg: 30, r: 6.5, rate: 1.4 }, { c: 150, dmg: 52, r: 7.1, rate: 1.25 }, { c: 220, dmg: 86, r: 7.7, rate: 1.1 }] },
   frost: { n: '서리탑', d: '주변의 모든 적을 얼려 느리게 만듭니다. 다른 탑 옆에 세우면 효과가 커집니다.', air: 1, dt: 'magic', lv: [{ c: 90, dmg: 4, r: 5, rate: 1.2, slow: .35 }, { c: 130, dmg: 8, r: 5.6, rate: 1.15, slow: .45 }, { c: 190, dmg: 13, r: 6.2, rate: 1.1, slow: .55 }] },
+  // 해금 탑(un: 그 스테이지를 깨면 열림)
+  storm: { n: '번개탑', d: '번개가 첫 적을 때린 뒤 가까운 적에게 차례로 튀어 여러 마리를 맞힙니다. 몰려오는 무리와 하늘의 적에게 강합니다.', air: 1, dt: 'magic', un: 20, lv: [{ c: 130, dmg: 20, r: 6.5, rate: 1.5, ch: 3 }, { c: 180, dmg: 32, r: 7, rate: 1.35, ch: 4 }, { c: 250, dmg: 50, r: 7.6, rate: 1.2, ch: 5 }] },
+  ballista: { n: '석궁탑', d: '아주 먼 거리에서 체력이 가장 많은 적을 노려 거대한 화살을 쏩니다. 갑옷을 절반 꿰뚫어 보스와 트롤에게 강합니다.', air: 1, dt: 'phys', pc: .5, un: 35, lv: [{ c: 140, dmg: 120, r: 10, rate: 2.2 }, { c: 190, dmg: 200, r: 11, rate: 2 }, { c: 260, dmg: 320, r: 12, rate: 1.8 }] },
 };
-const TORDER = ['archer', 'cannon', 'mage', 'frost'];
+const TORDER = ['archer', 'cannon', 'mage', 'frost', 'storm', 'ballista'];
+// 열린 탑만 고른다. 해금 탑은 정해진 스테이지를 한 번 깨면 열린다.
+const towerOpen = ty => !TOWERS[ty].un || (SV.stars['s' + TOWERS[ty].un] || 0) > 0, openTowers = () => TORDER.filter(towerOpen);
 const ENEMIES = {
   goblin: { n: '고블린', hp: 40, sp: 2.4, ar: 0, g: 7, lc: 1, sz: .9, hb: 1.6 },
   wolf: { n: '늑대', hp: 34, sp: 4.2, ar: 0, g: 8, lc: 1, sz: .9, hb: 1.45 },
@@ -449,7 +454,7 @@ for (const geo of [HEX, TAPER, TAPER8, TOR, WHEEL]) geo.shared = true;
 function makeTower(type, lv) {
   const g = new THREE.Group(), gold = mat('#f2c75c', { metalness: .85, roughness: .3, envMap: ENV, flatShading: false }), wood = mat('#ffffff', { map: TX.wood }), dark = mat('#8a6440', { map: TX.wood });
   const sh = o => { o.castShadow = true; o.receiveShadow = true; return o; }, P = (...a) => sh(part(g, ...a));
-  let head = null, crystal = null, orbit = null, barrel = null, top = 0;
+  let head = null, crystal = null, orbit = null, barrel = null, top = 0, orb = null, orbS = 1;
   if (type === 'archer') {
     const st = mat('#e2d4ba', { map: TX.stone, flatShading: false, roughness: .9 }), H = [1.9, 2.35, 2.85][lv]; top = .26 + H;
     P(CYL, mat('#9a948a', { map: TX.stone, flatShading: false }), 0, .13, 0, 1.05, .26, 1.05);
@@ -508,6 +513,52 @@ function makeTower(type, lv) {
     part(orbit, TOR, rg, 0, 0, 0, .62, .62, .5, Math.PI / 2 + .3, 0, 0); if (lv === 2) part(orbit, TOR, glowM('#f2c75c', 2), 0, 0, 0, .78, .78, .4, Math.PI / 2 - .35, 0, .4);
     for (let k = 0; k < lv * 2 + 1; k++) { const a = k / (lv * 2 + 1) * 6.283; part(orbit, SPH, glowM('#e8c8ff', 3), Math.cos(a) * .7, Math.sin(a * 2) * .12, Math.sin(a) * .7, .06, .06, .06); }
     head = crystal;
+  } else if (type === 'storm') {
+    // 번개탑: 푸른 돌 받침 위 쇠 기둥에 구리 코일을 감고, 꼭대기 갈퀴 사이에 번개 구슬을 띄운다.
+    const st = mat('#7c8496', { map: TX.stone, flatShading: false, roughness: .9 }), iron = mat('#34373f', { metalness: .7, roughness: .4, envMap: ENV, flatShading: false });
+    const cu = lv === 2 ? gold : mat('#c87a3a', { metalness: .85, roughness: .3, envMap: ENV, flatShading: false }), H = [1.75, 2.15, 2.55][lv]; top = .35 + H;
+    P(HEX, mat('#5e6676', { map: TX.stone, flatShading: false }), 0, .175, 0, 1.1, .35, 1.1);
+    P(TAPER8, st, 0, .65, 0, .8, .6, .8);
+    P(CYL, iron, 0, .35 + H / 2, 0, .26, H, .26);
+    const nr = 4 + lv * 2; for (let k = 0; k < nr; k++) part(g, TOR, cu, 0, 1.05 + k * (H - .85) / nr, 0, .38 - k * .012, .38 - k * .012, 1.8, Math.PI / 2);
+    // 받침 둘레 피뢰 기둥(끝이 빛난다)
+    const ph = 1.1 + lv * .2; for (let k = 0; k < 3; k++) { const a = k / 3 * 6.283 + .5; P(CYL, iron, Math.cos(a) * .82, .35 + ph / 2, Math.sin(a) * .82, .06, ph, .06); part(g, SPH, glowM('#ffe36a', 2.4), Math.cos(a) * .82, .35 + ph + .05, Math.sin(a) * .82, .08, .08, .08); }
+    if (lv >= 1) part(g, TOR, glowM('#ffd24a', 1), 0, .37, 0, 1.12, 1.12, .6, Math.PI / 2);
+    P(CYL, cu, 0, top + .04, 0, .46, .1, .46);
+    // 구슬을 감싸는 갈퀴
+    const nc = lv === 2 ? 5 : 4; for (let k = 0; k < nc; k++) { const a = k / nc * 6.283; P(CONE, cu, Math.cos(a) * .3, top + .42, Math.sin(a) * .3, .07, .7, .07, Math.sin(a) * .42, 0, -Math.cos(a) * .42); }
+    orbS = .24 + lv * .04; orb = part(g, ICO, new THREE.MeshStandardMaterial({ color: '#fff2a8', emissive: '#ffb81a', emissiveIntensity: 1 + lv * .25, roughness: .2, transparent: true, opacity: .92, flatShading: true }), 0, top + .62, 0, orbS, orbS, orbS);
+    part(g, SPH, glowM('#fff8d0', 1.6), 0, top + .62, 0, orbS * .45, orbS * .45, orbS * .45);
+    orbit = new THREE.Group(); orbit.position.set(0, top + .62, 0); g.add(orbit);
+    part(orbit, TOR, glowM('#ffd24a', 2), 0, 0, 0, .5 + lv * .04, .5 + lv * .04, .35, Math.PI / 2 + .45, 0, 0); if (lv === 2) part(orbit, TOR, glowM('#9fd8ff', 2), 0, 0, 0, .62, .62, .3, Math.PI / 2 - .5, 0, .6);
+    for (let k = 0; k < lv * 2 + 2; k++) { const a = k / (lv * 2 + 2) * 6.283; part(orbit, SPH, glowM('#fff3b0', 3), Math.cos(a) * .55, Math.sin(a * 2) * .1, Math.sin(a) * .55, .05, .05, .05); }
+  } else if (type === 'ballista') {
+    // 석궁탑: 네모난 돌 망대 위에서 돌아가는 거대한 쇠뇌. 단계가 오르면 깃발, 쇠 팔, 금 장식이 붙는다.
+    const st = mat('#c4b69c', { map: TX.stone, flatShading: false, roughness: .92 }), iron = mat('#3a3c42', { metalness: .75, roughness: .35, envMap: ENV, flatShading: false });
+    const H = [1.1, 1.4, 1.7][lv]; top = .1 + H;
+    P(BOX, mat('#9a8e78', { map: TX.stone, flatShading: false }), 0, .1 + H * .14, 0, 1.9, H * .28, 1.9);
+    P(BOX, st, 0, .1 + H / 2, 0, 1.62, H, 1.62);
+    part(g, BOX, iron, 0, .1 + H * .62, 0, 1.66, .08, 1.66);
+    for (const [sx, sz] of [[1, 1], [1, -1], [-1, 1], [-1, -1]]) { P(BOX, st, sx * .66, top + .2, sz * .66, .34, .4, .34); if (lv === 2) part(g, CONE4, gold, sx * .66, top + .5, sz * .66, .26, .22, .26, 0, Math.PI / 4, 0); }
+    if (lv >= 1) for (const a of lv === 2 ? [0, Math.PI / 2, Math.PI, -Math.PI / 2] : [0, Math.PI]) { part(g, BOX, mat('#b8322a', { side: THREE.DoubleSide }), Math.sin(a) * .82, .1 + H * .45, Math.cos(a) * .82, .5, H * .5, .03, 0, a, 0); part(g, BOX, gold, Math.sin(a) * .83, .1 + H * .7, Math.cos(a) * .83, .54, .06, .04, 0, a, 0); }
+    P(CYL, dark, 0, top + .05, 0, .55, .1, .55);
+    head = new THREE.Group(); head.position.set(0, top + .1, 0); g.add(head);
+    sh(part(head, CYL, iron, 0, .2, 0, .14, .4, .14)); sh(part(head, BOX, dark, 0, .4, -.05, .34, .1, .4));
+    barrel = new THREE.Group(); barrel.position.set(0, .6, 0); barrel.rotation.x = -.1; head.add(barrel);
+    const armM = lv === 0 ? wood : iron, len = 1.9 + lv * .15;
+    sh(part(barrel, BOX, dark, 0, 0, 0, .3, .2, len));
+    for (const s of [-1, 1]) {
+      // 활 팔: 앞쪽에서 양옆 뒤로 휘어진다
+      sh(part(barrel, BOX, armM, s * .58, 0, len / 2 - .28, 1.2, .16, .16, 0, s * .38, 0));
+      const tx = s * (.58 + .58 * Math.cos(.38)), tz = len / 2 - .28 - .58 * Math.sin(.38), nz = -.35, dx = tx, dz = tz - nz;
+      part(barrel, BOX, mat('#efe6d0'), tx / 2, .02, (tz + nz) / 2, .02, .02, Math.hypot(dx, dz), 0, Math.atan2(dx, dz), 0);
+      part(barrel, SPH, lv === 2 ? gold : iron, tx, 0, tz, .1, .1, .1);
+    }
+    // 걸어 둔 큰 화살
+    part(barrel, CYL, mat('#6a4a2a'), 0, .16, .2, .06, len * .9, .06, Math.PI / 2); part(barrel, CONE, mat('#d8dce4', { metalness: .8, roughness: .3, envMap: ENV }), 0, .16, .2 + len * .45 + .15, .13, .36, .13, Math.PI / 2);
+    for (const r of [0, 2.1, 4.2]) part(barrel, BOX, mat('#e2493a'), Math.sin(r) * .09, .16 + Math.cos(r) * .09, .2 - len * .4, .02, .16, .3, 0, 0, r);
+    for (const s of [-1, 1]) sh(part(barrel, WHEEL, iron, s * .17, -.02, -len / 2 + .2, .14, .06, .14, 0, 0, Math.PI / 2));
+    if (lv >= 1) part(barrel, BOX, gold, 0, .09, -len / 2 + .05, .26, .04, .1);
   } else {
     const ice = new THREE.MeshStandardMaterial({ color: '#c8f2ff', emissive: '#2a90e0', emissiveIntensity: .32 + lv * .14, roughness: .12, metalness: .1, envMap: ENV, flatShading: true });
     const pale = mat('#9fb6cc', { map: TX.stone, flatShading: false }), snow = mat('#e6eef6', { roughness: .95, flatShading: false });
@@ -524,7 +575,7 @@ function makeTower(type, lv) {
     for (let k = 0; k < 2 + lv * 2; k++) { const a = k / (2 + lv * 2) * 6.283; part(orbit, OCT, ice, Math.cos(a) * .95, Math.sin(a * 3) * .15, Math.sin(a) * .95, .08, .2, .08); }
     head = crystal;
   }
-  return { g, head, crystal, orbit, barrel, top };
+  return { g, head, crystal, orbit, barrel, top, orb, orbS };
 }
 
 /* ---------- 적 모형 ---------- */
@@ -608,8 +659,8 @@ function spawn(type, o) {
   if (T.boss) { G.shake = .5; sfx('roar'); }
   _v.copy(e.pos).setY(1.2); burst(_v, 8, '#c070ff', 2, .35, .5, 0, 1);
 }
-function damage(e, amt, dt) {
-  if (!e.alive) return; if (dt === 'phys') amt *= 1 - e.T.ar; else amt *= 1 - (e.T.mr || 0);
+function damage(e, amt, dt, pc = 0) {
+  if (!e.alive) return; if (dt === 'phys') amt *= 1 - e.T.ar * (1 - pc); else amt *= 1 - (e.T.mr || 0);
   e.hp -= amt; e.hitT = .12; if (e.hp <= 0) kill(e);
 }
 function kill(e) {
@@ -647,7 +698,7 @@ function build(pad, type) {
 }
 function setTowerModel(t) {
   if (t.m) W.remove(t.m.g); t.m = makeTower(t.type, t.lv); t.m.g.position.set(t.pad.x, PAD_Y, t.pad.z); t.m.g.scale.setScalar(.3); t.pop = 0; W.add(t.m.g);
-  if (t.m.head && t.type !== 'mage' && t.type !== 'frost') t.m.head.rotation.y = t.rot;
+  if (t.m.head && (t.type === 'archer' || t.type === 'cannon' || t.type === 'ballista')) t.m.head.rotation.y = t.rot;
   _v.set(t.pad.x, .8, t.pad.z); puff(_v, 16, '#d8cbb0', 1.4, 1, 2.4); burst(_v.setY(2), 14, '#f2c75c', 3, .3, .6);
   R.shadowMap.needsUpdate = true;
 }
@@ -655,7 +706,8 @@ function upgrade(t) { if (t.lv >= 2) return; const c = TOWERS[t.type].lv[t.lv + 
 function sell(t) { const v = Math.floor(t.spent * .7); G.gold += v; floatText(t.pad.x, 3, t.pad.z, '+' + v, '#ffd84a'); W.remove(t.m.g); t.pad.tower = null; t.pad.flag.visible = true; G.towers.splice(G.towers.indexOf(t), 1); _v.set(t.pad.x, .8, t.pad.z); puff(_v, 14, '#d8cbb0', 1.2, .9, 2); sfx('sell'); sel = null; armed = null; renderRadial(); R.shadowMap.needsUpdate = true; }
 function findTarget(t, s) {
   let best = null, bd = -1; const r2 = s.r * s.r, air = TOWERS[t.type].air;
-  for (const e of G.enemies) { if (!e.alive || (!air && e.T.fly)) continue; const dx = e.pos.x - t.pad.x, dz = e.pos.z - t.pad.z; if (dx * dx + dz * dz > r2) continue; if (e.d > bd) { bd = e.d; best = e; } }
+  const strong = t.type === 'ballista'; // 석궁탑은 가장 앞선 적 대신 체력이 가장 많은 적을 노린다
+  for (const e of G.enemies) { if (!e.alive || (!air && e.T.fly)) continue; const dx = e.pos.x - t.pad.x, dz = e.pos.z - t.pad.z; if (dx * dx + dz * dz > r2) continue; const v = strong ? e.hp : e.d; if (v > bd) { bd = v; best = e; } }
   return best;
 }
 function towerUpdate(t, dt) {
@@ -665,30 +717,42 @@ function towerUpdate(t, dt) {
   if (t.recoil > 0) { t.recoil -= dt * 3; }
   const s = TOWERS[t.type].lv[t.lv]; t.cd -= dt;
   const tg = findTarget(t, s);
-  if (tg && (t.type === 'archer' || t.type === 'cannon')) { const want = Math.atan2(tg.pos.x - t.pad.x, tg.pos.z - t.pad.z); t.rot += angD(want, t.rot) * Math.min(1, dt * 10); m.head.rotation.y = t.rot; }
-  if (m.barrel) m.barrel.position.z = -Math.max(0, t.recoil) * .28;
+  if (tg && (t.type === 'archer' || t.type === 'cannon' || t.type === 'ballista')) { const want = Math.atan2(tg.pos.x - t.pad.x, tg.pos.z - t.pad.z); t.rot += angD(want, t.rot) * Math.min(1, dt * 10); m.head.rotation.y = t.rot; }
+  if (m.barrel) m.barrel.position.z = -Math.max(0, t.recoil) * (t.type === 'ballista' ? .45 : .28);
+  if (m.orb) m.orb.scale.setScalar(m.orbS * (1 + Math.max(0, t.recoil) * .45 + Math.sin(performance.now() / 90 + t.pad.x) * .04));
   if (t.cd > 0 || !tg) return;
   t.cd = s.rate; const o = new V3(t.pad.x, PAD_Y + m.top + .8, t.pad.z);
   if (t.type === 'archer') { o.y = PAD_Y + m.top + .7; fire({ k: 'arrow', from: o, tgt: tg, dmg: s.dmg, dt: 'phys' }); sfx('arrow'); }
   else if (t.type === 'cannon') { o.set(t.pad.x + Math.sin(t.rot) * 1.1, PAD_Y + m.top + .9, t.pad.z + Math.cos(t.rot) * 1.1); const T = .9, to = predict(tg, T, new V3()); fire({ k: 'ball', from: o, to, T, dmg: s.dmg, sp: s.sp }); t.recoil = 1; puff(o, 8, '#cfc8c0', .9, .7, 1.5); burst(o, 8, '#ffb04a', 2, .3, .25, 0); sfx('cannon'); }
   else if (t.type === 'mage') { o.y = PAD_Y + m.top + .85; fire({ k: 'orb', from: o, tgt: tg, dmg: s.dmg, dt: 'magic' }); sfx('magic'); }
+  else if (t.type === 'storm') {
+    // 번개: 첫 적에서 3.4 안의 가장 가까운 다른 적으로 차례로 튄다. 튈 때마다 피해가 20%씩 줄어든다.
+    const hit = [tg]; for (let i = 1; i < s.ch; i++) { const c = hit[i - 1]; let nb = null, nd = 3.4 * 3.4; for (const e of G.enemies) { if (!e.alive || hit.includes(e)) continue; const dx = e.pos.x - c.pos.x, dz = e.pos.z - c.pos.z, d = dx * dx + dz * dz; if (d < nd) { nd = d; nb = e; } } if (!nb) break; hit.push(nb); }
+    o.y = PAD_Y + m.top + .55; let a = o;
+    hit.forEach((e, i) => { const b = e.pos.clone(); b.y += (e.T.fly ? 0 : .9) * e.T.sz; zap(a, b, i ? .08 : .12); flash(b.x, b.y, b.z, 2.2, '#ffe36a'); damage(e, s.dmg * Math.pow(.8, i), 'magic'); burst(b, 8, '#fff3a0', 2.2, .25, .3, 0); a = b; });
+    flash(o.x, o.y, o.z, 3, '#ffe36a'); t.recoil = 1; sfx('zap');
+  }
+  else if (t.type === 'ballista') { o.set(t.pad.x + Math.sin(t.rot) * .9, PAD_Y + m.top + .55, t.pad.z + Math.cos(t.rot) * .9); fire({ k: 'spear', from: o, tgt: tg, dmg: s.dmg, pc: TOWERS.ballista.pc }); t.recoil = 1; sfx('twang'); }
   else { let n = 0; for (const e of G.enemies) { if (!e.alive) continue; const dx = e.pos.x - t.pad.x, dz = e.pos.z - t.pad.z; if (dx * dx + dz * dz <= s.r * s.r) { e.slowF = Math.max(e.slowT > 0 ? e.slowF : 0, s.slow); e.slowT = 1.7; damage(e, s.dmg, 'magic'); n++; } } if (n) { ringFx(t.pad.x, .15, t.pad.z, s.r, '#8fe4ff', .55); _v.set(t.pad.x, PAD_Y + m.top + 1, t.pad.z); burst(_v, 16, '#bff0ff', 3, .3, .6, 2); sfx('frost'); } }
 }
 
 /* ---------- 투사체, 효과 ---------- */
 const ARROWG = (() => { const g = new THREE.CylinderGeometry(.025, .025, .8, 5); g.rotateX(Math.PI / 2); g.shared = true; return g; })();
-const projM = { arrow: mat('#6a4a2a'), ball: mat('#202226', { metalness: .6, roughness: .4 }), orb: glowM('#c070ff', 4) };
+const SPEARG = (() => { const g = new THREE.CylinderGeometry(.045, .045, 1.5, 6); g.rotateX(Math.PI / 2); g.shared = true; return g; })();
+const projM = { spear: mat('#4a3420'), tipM: mat('#c8ccd4', { metalness: .8, roughness: .3 }), arrow: mat('#6a4a2a'), ball: mat('#202226', { metalness: .6, roughness: .4 }), orb: glowM('#c070ff', 4) };
 function fire(p) {
   p.pos = p.from.clone(); p.t = 0; p.last = new V3();
   if (p.k === 'arrow') { p.mesh = new THREE.Mesh(ARROWG, projM.arrow); p.to = new V3(); p.T = p.from.distanceTo(p.tgt.pos) / 22 + .08; }
+  else if (p.k === 'spear') { p.mesh = new THREE.Group(); p.mesh.add(new THREE.Mesh(SPEARG, projM.spear)); part(p.mesh, CONE, projM.tipM, 0, 0, .85, .09, .3, .09, Math.PI / 2); for (const r of [0, 2.1, 4.2]) part(p.mesh, BOX, mat('#e2493a'), Math.sin(r) * .07, Math.cos(r) * .07, -.62, .02, .14, .22, 0, 0, r); p.to = new V3(); p.T = p.from.distanceTo(p.tgt.pos) / 38 + .05; }
   else if (p.k === 'ball') { p.mesh = part(new THREE.Group(), SPH, projM.ball, 0, 0, 0, .22, .22, .22).parent; }
   else { p.mesh = part(new THREE.Group(), SPH, projM.orb, 0, 0, 0, .2, .2, .2).parent; p.lastT = new V3(); }
   p.mesh.position.copy(p.pos); W.add(p.mesh); G.projs.push(p);
 }
 function projUpdate(p, dt) {
   p.t += dt;
-  if (p.k === 'arrow') { if (p.tgt.alive) { p.to.copy(p.tgt.pos); p.to.y += (p.tgt.T.fly ? 0 : .8) * p.tgt.T.sz; } const u = Math.min(1, p.t / p.T); p.last.copy(p.pos); p.pos.lerpVectors(p.from, p.to, u); p.pos.y += Math.sin(u * Math.PI) * p.from.distanceTo(p.to) * .12; p.mesh.position.copy(p.pos); _v.copy(p.pos).sub(p.last); if (_v.lengthSq() > 1e-6) p.mesh.lookAt(_v.add(p.pos));
-    if (u >= 1) { if (p.tgt.alive) { damage(p.tgt, p.dmg, 'phys'); burst(p.pos, 4, '#fff0c0', 1.5, .2, .25, 2); } return false; } return true; }
+  if (p.k === 'arrow' || p.k === 'spear') { const sp = p.k === 'spear'; if (p.tgt.alive) { p.to.copy(p.tgt.pos); p.to.y += (p.tgt.T.fly ? 0 : .8) * p.tgt.T.sz; } const u = Math.min(1, p.t / p.T); p.last.copy(p.pos); p.pos.lerpVectors(p.from, p.to, u); p.pos.y += Math.sin(u * Math.PI) * p.from.distanceTo(p.to) * (sp ? .03 : .12); p.mesh.position.copy(p.pos); _v.copy(p.pos).sub(p.last); if (_v.lengthSq() > 1e-6) p.mesh.lookAt(_v.add(p.pos));
+    if (sp && Math.random() < .6) { _c.set('#e8e0d0'); smoke.emit(p.pos.x, p.pos.y, p.pos.z, 0, .1, 0, .25, _c, .25, .4); }
+    if (u >= 1) { if (p.tgt.alive) { damage(p.tgt, p.dmg, 'phys', p.pc || 0); burst(p.pos, sp ? 14 : 4, sp ? '#ffd0a0' : '#fff0c0', sp ? 3 : 1.5, .2, .3, 2); if (sp) { flash(p.pos.x, p.pos.y, p.pos.z, 2.4, '#ffc080'); sfx('thud'); } } return false; } return true; }
   if (p.k === 'ball') { const u = Math.min(1, p.t / p.T); p.pos.lerpVectors(p.from, p.to, u); p.pos.y += Math.sin(u * Math.PI) * 3.2; p.mesh.position.copy(p.pos); if (Math.random() < .5) { _c.set('#9a948a'); smoke.emit(p.pos.x, p.pos.y, p.pos.z, 0, .3, 0, .5, _c, .45, .8); }
     if (u >= 1) { explode(p.to, p.sp, p.dmg, 'phys', false); return false; } return true; }
   // 마력탄: 추적
@@ -729,12 +793,19 @@ function bolt(a, b) {
   const m = new THREE.Mesh(new THREE.TubeGeometry(cp, 36, .07, 4, false), new THREE.MeshBasicMaterial({ color: new THREE.Color(3, 3.6, 4.2), transparent: true })); W.add(m);
   FX.push({ t: 0, up(dt) { this.t += dt; m.material.opacity = 1 - this.t / .3; return this.t < .3; }, kill() { W.remove(m); m.geometry.dispose(); m.material.dispose(); } });
 }
+// 번개탑의 번개 줄기: 노란빛, 짧게 번쩍인다.
+const ZAPM = new THREE.MeshBasicMaterial({ color: new THREE.Color(4, 3.6, 1.6) });
+function zap(a, b, w) {
+  const pts = [a.clone()], n = Math.max(3, Math.round(a.distanceTo(b) / .9)); for (let i = 1; i < n; i++) pts.push(new V3().lerpVectors(a, b, i / n).add(new V3(rnd(-.35, .35), rnd(-.25, .25), rnd(-.35, .35)))); pts.push(b.clone());
+  const m = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts, false, 'chordal', 0), n * 3, w, 4, false), ZAPM.clone()); m.material.transparent = true; W.add(m);
+  FX.push({ t: 0, up(dt) { this.t += dt; m.material.opacity = 1 - this.t / .3; return this.t < .3; }, kill() { W.remove(m); m.geometry.dispose(); m.material.dispose(); } });
+}
 const spellRing = new THREE.Mesh(RINGG, new THREE.MeshBasicMaterial({ color: '#ffb060', transparent: true, opacity: .9, depthWrite: false })); spellRing.visible = false; scene.add(spellRing);
 // 사거리 표시: 가장자리만 은은하게 밝고 안쪽은 거의 투명한 원판. 탑 종류마다 색이 다르다.
 const RANGE_TX = (() => { const c = document.createElement('canvas'); c.width = c.height = 256; const x = c.getContext('2d'), g = x.createRadialGradient(128, 128, 0, 128, 128, 128);
   g.addColorStop(0, 'rgba(255,255,255,0)'); g.addColorStop(.6, 'rgba(255,255,255,.02)'); g.addColorStop(.9, 'rgba(255,255,255,.1)'); g.addColorStop(.955, 'rgba(255,255,255,.6)'); g.addColorStop(.975, 'rgba(255,255,255,.6)'); g.addColorStop(1, 'rgba(255,255,255,0)');
   x.fillStyle = g; x.fillRect(0, 0, 256, 256); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t; })();
-const RANGE_COL = { archer: '#bff58a', cannon: '#ffc070', mage: '#d8a8ff', frost: '#9fe6ff' };
+const RANGE_COL = { archer: '#bff58a', cannon: '#ffc070', mage: '#d8a8ff', frost: '#9fe6ff', storm: '#ffe36a', ballista: '#ffb49a' };
 const rangeG = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.MeshBasicMaterial({ map: RANGE_TX, color: '#ffffff', transparent: true, opacity: .75, depthWrite: false, depthTest: false }));
 rangeG.rotation.x = -Math.PI / 2; rangeG.renderOrder = 2; rangeG.visible = false; scene.add(rangeG);
 function showRange(pad, r, type) { if (!pad || !r) { rangeG.visible = false; return; } rangeG.visible = true; rangeG.position.set(pad.x, .2, pad.z); rangeG.scale.set(r, r, 1); rangeG.material.color.set(RANGE_COL[type] || '#ffffff'); }
@@ -757,7 +828,7 @@ function sim(dt) {
 function floatText(x, y, z, s, col) { if (G) G.floats.push({ x, y, z, s, col, t: 0 }); }
 function stars() { return G.lives >= 18 ? 3 : G.lives >= 10 ? 2 : 1; }
 function win() {
-  if (G.over) return; G.over = true; const s = stars(), id = MAP.id; G.newUnlock = G.mi + 1 < STAGES.length && !unlocked(G.mi + 1); if ((SV.stars[id] || 0) < s) SV.stars[id] = s; persist(); sfx('win');
+  if (G.over) return; G.over = true; const s = stars(), id = MAP.id; G.newTower = !SV.stars[id] ? TORDER.find(ty => TOWERS[ty].un === G.mi + 1) : null; G.newUnlock = G.mi + 1 < STAGES.length && !unlocked(G.mi + 1); if ((SV.stars[id] || 0) < s) SV.stars[id] = s; persist(); sfx('win');
   const sv = loadSave(); if (sv && sv.si === G.mi) clearSave();
   for (let i = 0; i < 6; i++) setTimeout(() => { _v.set(castlePos.x + rnd(-4, 4), rnd(6, 10), castlePos.z + rnd(-4, 4)); _c.setHSL(Math.random(), .9, .6); burst(_v, 40, '#' + _c.getHexString(), 6, .45, 1.4, 4); sfx('pop'); }, i * 250);
   setTimeout(() => showResult(true), 1600);
@@ -839,26 +910,27 @@ addEventListener('keydown', e => {
   if (k === 'KeyF') toggleSpeed();
   if (k === 'KeyM') toggleMute();
   if (k === 'KeyQ') toggleSpell('meteor'); if (k === 'KeyW') toggleSpell('bolt');
-  if (sel && !sel.tower && /^Digit[1-4]$/.test(k)) build(sel, TORDER[+k[5] - 1]);
+  if (sel && !sel.tower && /^Digit[1-6]$/.test(k) && towerOpen(TORDER[+k[5] - 1])) build(sel, TORDER[+k[5] - 1]);
   if (sel && sel.tower && k === 'KeyU') upgrade(sel.tower);
 });
 
 /* ---------- 탑 메뉴 ---------- */
 const radial = $('#radial'), tip = $('#tip'); const THUMB = {};
+const LOCK_SVG = '<svg class="lk" viewBox="0 0 24 24"><rect x="5" y="10" width="14" height="11" rx="2" fill="#f2c75c" stroke="#6a4a12" stroke-width="1.6"/><path d="M8 10V7a4 4 0 0 1 8 0v3" fill="none" stroke="#f2c75c" stroke-width="2.4"/><circle cx="12" cy="15" r="1.7" fill="#6a4a12"/></svg>';
 const SELL_SVG = '<svg viewBox="0 0 32 32"><circle cx="16" cy="16" r="11" fill="#f2c75c" stroke="#8a5a12" stroke-width="2.5"/><path d="M13 12h6M13 20h6M16 10v12" stroke="#8a5a12" stroke-width="2.2" stroke-linecap="round"/></svg>';
-function towerTip(type, lv, extra = '') { const T = TOWERS[type], s = T.lv[lv]; return `<h3>${T.n} ${['I', 'II', 'III'][lv]}</h3><p>${T.d}</p><div class="st"><span>피해<b>${s.dmg}</b></span><span>사거리<b>${s.r}</b></span><span>공격 간격<b>${s.rate}초</b></span>${s.sp ? `<span>폭발 반경<b>${s.sp}</b></span>` : ''}${s.slow ? `<span>감속<b>${Math.round(s.slow * 100)}%</b></span>` : ''}<span>대공<b>${T.air ? '가능' : '불가'}</b></span><span>${T.dt === 'magic' ? '방어 무시' : '물리 피해'}</span></div>${extra}`; }
+function towerTip(type, lv, extra = '') { const T = TOWERS[type], s = T.lv[lv]; return `<h3>${T.n} ${['I', 'II', 'III'][lv]}</h3><p>${T.d}</p><div class="st"><span>피해<b>${s.dmg}</b></span><span>사거리<b>${s.r}</b></span><span>공격 간격<b>${s.rate}초</b></span>${s.sp ? `<span>폭발 반경<b>${s.sp}</b></span>` : ''}${s.slow ? `<span>감속<b>${Math.round(s.slow * 100)}%</b></span>` : ''}${s.ch ? `<span>연쇄<b>${s.ch}마리</b></span>` : ''}${T.pc ? `<span>방어 관통<b>${T.pc * 100}%</b></span>` : ''}<span>대공<b>${T.air ? '가능' : '불가'}</b></span><span>${T.dt === 'magic' ? '방어 무시' : '물리 피해'}</span></div>${extra}`; }
 function renderRadial() {
   if (!sel || !G || G.over) { radial.classList.remove('on'); radial.innerHTML = ''; tip.classList.remove('on'); showRange(null); return; }
   const t = sel.tower, opts = [];
-  // 버튼은 선택한 터 둘레(반지름 약 60px)에 작게 놓는다.
-  if (!t) TORDER.forEach((ty, i) => { const a = [-135, -45, 45, 135][i] * Math.PI / 180, c = TOWERS[ty].lv[0].c; opts.push(`<button class="ro${G.gold < c ? ' no' : ''}${armed === 'b:' + ty ? ' arm' : ''}" data-act="b:${ty}" style="left:${Math.round(Math.cos(a) * 58)}px;top:${Math.round(Math.sin(a) * 58)}px;animation-delay:${i * 25}ms"><img alt="" src="${THUMB[ty + 0]}"><span class="c">${c}</span></button>`); });
+  // 빈 터: 탑 6종을 선택한 터 둘레(반지름 70px)에 놓는다. 아직 안 열린 탑은 자물쇠와 해금 스테이지를 보여 준다.
+  if (!t) TORDER.forEach((ty, i) => { const a = (-150 + i * 60) * Math.PI / 180, c = TOWERS[ty].lv[0].c, lk = !towerOpen(ty); opts.push(`<button class="ro${lk ? ' lock' : G.gold < c ? ' no' : ''}${armed === 'b:' + ty ? ' arm' : ''}" data-act="b:${ty}" style="left:${Math.round(Math.cos(a) * 70)}px;top:${Math.round(Math.sin(a) * 70)}px;animation-delay:${i * 25}ms"><img alt="" src="${THUMB[ty + 0]}">${lk ? LOCK_SVG : ''}<span class="c">${lk ? TOWERS[ty].un + '스테이지' : c}</span></button>`); });
   else { const T = TOWERS[t.type]; if (t.lv < 2) { const c = T.lv[t.lv + 1].c; opts.push(`<button class="ro${G.gold < c ? ' no' : ''}${armed === 'up' ? ' arm' : ''}" data-act="up" style="left:0;top:-60px"><img alt="" src="${THUMB[t.type + (t.lv + 1)]}"><span class="c">강화 ${c}</span></button>`); } else opts.push(`<button class="ro max" style="left:0;top:-60px"><img alt="" src="${THUMB[t.type + 2]}"><span class="c">최대</span></button>`);
     opts.push(`<button class="ro sell${armed === 'sell' ? ' arm' : ''}" data-act="sell" style="left:0;top:56px">${SELL_SVG}<span class="c">판매 ${Math.floor(t.spent * .7)}</span></button>`); }
-  radial.innerHTML = '<div class="ring"></div>' + opts.join(''); radial.classList.add('on'); radial._gold = G.gold; updTip();
+  radial.innerHTML = `<div class="ring${t ? '' : ' r6'}"></div>` + opts.join(''); radial.classList.add('on'); radial._gold = G.gold; updTip();
 }
 function updTip() {
   if (!sel) return; const t = sel.tower; let html = '', r = 0;
-  if (armed && armed.startsWith('b:')) { const ty = armed.slice(2); html = towerTip(ty, 0, `<div class="hint">한 번 더 누르면 건설합니다.</div>`); r = TOWERS[ty].lv[0].r; }
+  if (armed && armed.startsWith('b:')) { const ty = armed.slice(2); html = towerTip(ty, 0, towerOpen(ty) ? `<div class="hint">한 번 더 누르면 건설합니다.</div>` : `<div class="hint lock">스테이지 ${TOWERS[ty].un}를 클리어하면 열립니다.</div>`); r = TOWERS[ty].lv[0].r; }
   else if (t && armed === 'up' && t.lv < 2) { html = towerTip(t.type, t.lv + 1, `<div class="hint">한 번 더 누르면 강화합니다.</div>`); r = TOWERS[t.type].lv[t.lv + 1].r; }
   else if (t && armed === 'sell') { html = `<h3>탑 판매</h3><p>사용한 금액의 70%인 ${Math.floor(t.spent * .7)}골드를 돌려받습니다. 한 번 더 누르면 판매합니다.</p>`; r = TOWERS[t.type].lv[t.lv].r; }
   else if (t) { html = towerTip(t.type, t.lv); r = TOWERS[t.type].lv[t.lv].r; }
@@ -867,19 +939,19 @@ function updTip() {
   tip.innerHTML = html; tip.classList.add('on'); showRange(sel, r, armed && armed.startsWith('b:') ? armed.slice(2) : t ? t.type : null); placeTip();
 }
 // 메뉴 중심을 화면 안(위쪽 HUD 아래)으로 잡고, 설명 창은 메뉴 옆 빈 쪽에 붙인다.
-function radialPos() { const p = toScreen(_v.set(sel.x, 1.4, sel.z)), top = hudTop() + 66; return { x: clamp(p.x, 72, VW - 72), y: clamp(p.y, top, VH - 72) }; }
+function radialPos() { const p = toScreen(_v.set(sel.x, 1.4, sel.z)), m = sel.tower ? 72 : 100, top = hudTop() + m - 6; return { x: clamp(p.x, m, VW - m), y: clamp(p.y, top, VH - m) }; }
 function placeTip() {
-  if (!sel || !tip.classList.contains('on')) return; const p = radialPos(), w = tip.offsetWidth, h = tip.offsetHeight, gap = 84, top = hudTop() + 6;
+  if (!sel || !tip.classList.contains('on')) return; const p = radialPos(), w = tip.offsetWidth, h = tip.offsetHeight, gap = sel.tower ? 84 : 100, vg = sel.tower ? 92 : 112, top = hudTop() + 6; // 빈 터의 탑 6칸 메뉴는 더 넓다
   let x, y;
   if (p.x + gap + w <= VW - 8 || p.x - gap - w >= 8) { x = p.x + gap + w <= VW - 8 && (p.x < VW / 2 || p.x - gap - w < 8) ? p.x + gap : p.x - gap - w; y = p.y - h / 2; }
-  else { x = p.x - w / 2; y = p.y + 92 + h <= VH - hudBot() ? p.y + 92 : p.y - 92 - h; } // 좁은 세로 화면: 옆에 자리가 없으면 메뉴 위나 아래에 둔다
+  else { x = p.x - w / 2; y = p.y + vg + h <= VH - hudBot() ? p.y + vg : p.y - vg - h; } // 좁은 세로 화면: 옆에 자리가 없으면 메뉴 위나 아래에 둔다
   tip.style.transform = `translate(${Math.round(clamp(x, 8, VW - w - 8))}px,${Math.round(clamp(y, top, VH - h - (PORT ? hudBot() : 8)))}px)`;
 }
 radial.addEventListener('pointerover', e => { const b = e.target.closest('[data-act]'); if (b && e.pointerType === 'mouse' && armed !== b.dataset.act) { armed = b.dataset.act; radial.querySelectorAll('.ro').forEach(x => x.classList.toggle('arm', x === b)); updTip(); } });
 radial.addEventListener('pointerout', e => { const b = e.target.closest('[data-act]'); if (b && e.pointerType === 'mouse' && !b.contains(e.relatedTarget)) { armed = null; b.classList.remove('arm'); updTip(); } });
 radial.addEventListener('click', e => { const b = e.target.closest('[data-act]'); if (!b || !sel) return; const a = b.dataset.act; au();
   if (armed !== a) { armed = a; radial.querySelectorAll('.ro').forEach(x => x.classList.toggle('arm', x === b)); updTip(); sfx('tick'); return; }
-  if (a.startsWith('b:')) build(sel, a.slice(2)); else if (a === 'up') upgrade(sel.tower); else if (a === 'sell') sell(sel.tower); });
+  if (a.startsWith('b:')) { if (towerOpen(a.slice(2))) build(sel, a.slice(2)); else sfx('no'); } else if (a === 'up') upgrade(sel.tower); else if (a === 'sell') sell(sel.tower); });
 
 /* ---------- HUD ---------- */
 const H$ = { sn: $('#sn'), lives: $('#lives'), gold: $('#gold'), wn: $('#wn'), wt: $('#wt'), next: $('#nextW'), prev: $('#wprev'), spd: $('#spdB'), banner: $('#banner'), hint: $('#hint') };
@@ -897,7 +969,7 @@ function hudUpdate(dt) {
   else if (G.phase === 'wait') { setT(n, `다음 웨이브 ${Math.ceil(G.nextIn)}초<small>지금 부르면 +${Math.ceil(G.nextIn)}골드</small>`); n.classList.remove('hide'); setT(H$.prev, '다음: ' + waveText(G.wave)); }
   else { n.classList.add('hide'); setT(H$.prev, G.phase === 'done' ? '남은 적을 모두 물리치십시오' : ''); }
   H$.prev.classList.toggle('hide', !H$.prev._s);
-  if (sel && radial._gold !== Math.floor(G.gold)) { radial._gold = Math.floor(G.gold); const t = sel.tower; radial.querySelectorAll('.ro[data-act]').forEach(b => { const a = b.dataset.act; const c = a.startsWith('b:') ? TOWERS[a.slice(2)].lv[0].c : a === 'up' && t && t.lv < 2 ? TOWERS[t.type].lv[t.lv + 1].c : 0; b.classList.toggle('no', G.gold < c); }); }
+  if (sel && radial._gold !== Math.floor(G.gold)) { radial._gold = Math.floor(G.gold); const t = sel.tower; radial.querySelectorAll('.ro[data-act]:not(.lock)').forEach(b => { const a = b.dataset.act; const c = a.startsWith('b:') ? TOWERS[a.slice(2)].lv[0].c : a === 'up' && t && t.lv < 2 ? TOWERS[t.type].lv[t.lv + 1].c : 0; b.classList.toggle('no', G.gold < c); }); }
   if (sel) { const p = radialPos(); radial.style.transform = `translate(${Math.round(p.x)}px,${Math.round(p.y)}px)`; placeTip(); }
   updSpellBtns();
   H$.hint.classList.toggle('on', G.built === 0 && G.phase === 'ready' && !sel); if (G.built === 0) setT(H$.hint, '길 옆의 빈 터를 눌러 탑을 세우세요');
@@ -945,6 +1017,9 @@ function sfx(k) {
     case 'arrow': noise(.08, 2600, 'bandpass', .3, 0, 1.5); tone(900, 500, .07, 'triangle', .06); break;
     case 'cannon': noise(.45, 320, 'lowpass', .5); tone(110, 40, .35, 'sine', .35); break;
     case 'magic': tone(500, 1300, .22, 'triangle', .1); tone(750, 1800, .18, 'sine', .06, .03); break;
+    case 'zap': noise(.18, 4200, 'highpass', .28); tone(1400, 300, .16, 'sawtooth', .05); break;
+    case 'twang': tone(180, 90, .22, 'triangle', .14); noise(.14, 1600, 'bandpass', .25, 0, 2); break;
+    case 'thud': noise(.16, 500, 'lowpass', .3); tone(140, 70, .12, 'sine', .14); break;
     case 'frost': tone(1700, 2300, .3, 'sine', .04); tone(2550, 3000, .25, 'triangle', .025, .05); noise(.25, 6000, 'highpass', .05); break;
     case 'boom': noise(.6, 220, 'lowpass', .45); tone(80, 30, .5, 'sine', .3); break;
     case 'meteor': noise(1.4, 180, 'lowpass', .9); tone(70, 22, 1.2, 'sine', .55); noise(.5, 1200, 'bandpass', .3); break;
@@ -1105,7 +1180,7 @@ function showStages() {
 }
 function showHelp() {
   showMenu(`<div class="panel"><h2>플레이 방법</h2><div class="help">
-  <div><img alt="" src="${THUMB.archer0}"><span><b>탑 세우기</b> 길 옆의 빈 터를 누르면 탑 4종이 나옵니다. 탑을 다시 누르면 강화(최대 3단계)하거나 판매할 수 있습니다.</span></div>
+  <div><img alt="" src="${THUMB.archer0}"><span><b>탑 세우기</b> 길 옆의 빈 터를 누르면 탑 메뉴가 나옵니다. 처음엔 4종을 쓸 수 있고, 스테이지 20을 깨면 번개탑, 35를 깨면 석궁탑이 열립니다. 탑을 다시 누르면 강화(최대 3단계)하거나 판매할 수 있습니다.</span></div>
   <div><img alt="" src="${THUMB.mage1}"><span><b>상성</b> 대포탑은 무리에, 마법탑은 갑옷 입은 적에, 서리탑은 빠른 적에 강합니다. 대포탑은 박쥐와 망령을 못 맞힙니다.</span></div>
   <div><img alt="" src="${THUMB.frost2}"><span><b>마법</b> 왼쪽 아래 운석과 번개 버튼을 누른 뒤 땅을 고르면 강력한 마법이 떨어집니다. 쓰고 나면 재사용 대기 시간이 있습니다.</span></div>
   <div><img alt="" src="${THUMB.cannon2}"><span><b>스테이지</b> 5개 장, 모두 50개 스테이지가 있고, 마지막 웨이브에는 보스가 나옵니다. 다음 웨이브를 일찍 부르면 골드를 더 받습니다.</span></div>
@@ -1145,7 +1220,7 @@ function showPause() { showMenu(`<div class="panel"><h2>일시정지</h2><p>스�
   <button class="btn" data-a="resume">계속하기</button><button class="btn alt" data-a="savequit">저장하고 나가기</button><button class="btn alt" data-a="retry">처음부터 다시</button><button class="btn alt" data-a="settings">설정</button><button class="btn alt" data-a="quit">저장하지 않고 나가기</button></div></div>`); }
 function showResult(ok) {
   sel = null; renderRadial(); setMusic(null); const s = ok ? stars() : 0, next = G.mi + 1 < STAGES.length, last = ok && !next;
-  showMenu(`<div class="panel"><h2>${last ? '모든 스테이지 클리어' : ok ? `스테이지 ${G.mi + 1} 클리어` : '성채 함락'}</h2><p>${last ? '균열의 군주가 쓰러지고 왕국에 평화가 돌아왔습니다. 끝까지 지켜 주셔서 고맙습니다.' : ok ? MAP.n + '을(를) 지켜냈습니다.' + (G.newUnlock ? ` 스테이지 ${G.mi + 2} ${STAGES[G.mi + 1].n}이(가) 열렸습니다.` : '') : '괴물들이 성문을 넘었습니다. 탑 배치를 바꿔 다시 도전하십시오.'}</p>${ok ? starRow(s) : ''}
+  showMenu(`<div class="panel"><h2>${last ? '모든 스테이지 클리어' : ok ? `스테이지 ${G.mi + 1} 클리어` : '성채 함락'}</h2><p>${last ? '균열의 군주가 쓰러지고 왕국에 평화가 돌아왔습니다. 끝까지 지켜 주셔서 고맙습니다.' : ok ? MAP.n + '을(를) 지켜냈습니다.' + (G.newUnlock ? ` 스테이지 ${G.mi + 2} ${STAGES[G.mi + 1].n}이(가) 열렸습니다.` : '') : '괴물들이 성문을 넘었습니다. 탑 배치를 바꿔 다시 도전하십시오.'}</p>${ok ? starRow(s) : ''}${ok && G.newTower ? `<div class="newtw"><img alt="" src="${THUMB[G.newTower + 2]}"><span><b>새 탑 ${TOWERS[G.newTower].n}</b>이(가) 열렸습니다. ${TOWERS[G.newTower].d}</span></div>` : ''}
   <div class="res"><div><b>${G.wave}/${G.waves.length}</b>웨이브</div><div><b>${G.kills}</b>처치</div><div><b>${G.lives}</b>남은 생명</div></div>
   <div class="col">${ok && next ? '<button class="btn" data-a="next">다음 스테이지</button>' : ''}<button class="btn${ok && next ? ' alt' : ''}" data-a="retry">다시 하기</button><button class="btn alt" data-a="stages">스테이지 선택</button></div>${last ? '<div class="credit in">made by <b>Arizin</b></div>' : ''}</div>`);
 }

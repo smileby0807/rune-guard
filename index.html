@@ -67,6 +67,10 @@ button{font-family:inherit;cursor:pointer;border:0;color:inherit}
 .ro.sell{width:40px;height:40px;margin:-20px 0 0 -20px;background:radial-gradient(circle at 50% 30%,#5a2a22,#24100c);border-color:#a8443a}
 .ro.sell svg{width:22px;height:22px}
 .ro.max{filter:saturate(.4)}
+#radial .ring.r6{left:-80px;top:-80px;width:160px;height:160px}
+.ro.lock img{filter:grayscale(1) brightness(.45)}
+.ro.lock .c{color:#a89c84}
+.ro .lk{position:absolute;width:22px;height:22px;left:50%;top:50%;margin:-13px 0 0 -11px;pointer-events:none}
 #tip{position:fixed;left:0;top:0;width:250px;background:rgba(20,16,28,.92);border:1px solid var(--line);border-radius:12px;padding:10px 12px;display:none;z-index:6;pointer-events:none;box-shadow:0 8px 24px rgba(0,0,0,.45)}
 #tip.on{display:block}
 #tip h3{font:400 17px 'Black Han Sans';color:var(--gold);margin-bottom:3px}
@@ -74,6 +78,7 @@ button{font-family:inherit;cursor:pointer;border:0;color:inherit}
 #tip .st{display:flex;gap:4px 10px;margin-top:6px;font-size:11px;color:#bcb3a0;flex-wrap:wrap}
 #tip .st b{color:#fff;font-size:12px;margin-left:3px}
 #tip .hint{margin-top:5px;font-size:11px;color:#c8b88a}
+#tip .hint.lock{color:#ffb06a}
 @media (max-height:480px){#tip{width:220px;padding:8px 10px}#tip p{display:none}}
 @keyframes spin{to{transform:rotate(360deg)}}
 .ios-tip{margin-top:14px;max-width:min(420px,88vw);padding:9px 14px;border-radius:12px;background:rgba(10,8,16,.62);border:1px solid rgba(242,199,92,.3);font:500 12px/1.5 'Noto Sans KR';color:#e8dfc8;text-align:center;animation:rise 1s .6s both}
@@ -109,6 +114,9 @@ button{font-family:inherit;cursor:pointer;border:0;color:inherit}
 .panel p{color:#e2d8c4;font-size:14px;line-height:1.7}
 .panel .stars{justify-content:center;margin:12px 0}
 .panel .stars svg{width:54px;height:54px}
+.newtw{display:flex;gap:10px;align-items:center;margin:12px auto 0;max-width:420px;padding:8px 12px 8px 6px;border:1px solid var(--gold2);border-radius:12px;background:rgba(242,199,92,.08);text-align:left;font-size:12px;line-height:1.5;color:#d8ccb0}
+.newtw img{width:58px;height:58px;flex:none}
+.newtw b{color:var(--gold)}
 .res{display:flex;justify-content:center;gap:26px;margin:14px 0 18px}
 .res div{font-size:12px;color:#b8ae98}
 .res b{display:block;font:400 28px 'Black Han Sans';color:#fff}
