@@ -184,7 +184,7 @@ const hemi = new THREE.HemisphereLight('#ffffff', '#556', 1.1), sun = new THREE.
 sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); { const c = sun.shadow.camera; c.left = -36; c.right = 36; c.top = 28; c.bottom = -28; c.near = 1; c.far = 140; }
 sun.shadow.bias = -.0004; sun.shadow.normalBias = .03; sun.position.set(-24, 44, 20); scene.add(hemi, sun, sun.target);
 const ovc = $('#ov'), ov = ovc.getContext('2d'); let VW = 1, VH = 1;
-const resize = () => { VW = view.clientWidth || innerWidth; VH = view.clientHeight || innerHeight; R.setSize(VW, VH); comp.setSize(VW, VH); cam.aspect = VW / VH; cam.updateProjectionMatrix(); const d = Math.min(devicePixelRatio, 2); ovc.width = VW * d; ovc.height = VH * d; ov.setTransform(d, 0, 0, d, 0, 0); fitZoom(); };
+const resize = () => { VW = view.clientWidth || innerWidth; VH = view.clientHeight || innerHeight; R.setSize(VW, VH); comp.setSize(VW, VH); cam.aspect = VW / VH; cam.updateProjectionMatrix(); setOrient(); const d = Math.min(devicePixelRatio, 2); ovc.width = VW * d; ovc.height = VH * d; ov.setTransform(d, 0, 0, d, 0, 0); fitZoom(); };
 
 /* ---------- 텍스처 ---------- */
 function ctex(w, h, draw, rep = true) { const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d'), w, h); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; if (rep) t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8; return t; }
@@ -766,26 +766,31 @@ function lose() { if (G.over) return; G.over = true; sfx('lose'); setTimeout(() 
 
 /* ---------- 카메라, 입력 ---------- */
 const camT = new V3(), OFF = new V3(0, 30, 21); let zoom = 1, zoomMax = 1.3, zoomMin = .5;
+// 세로 화면에서는 카메라를 섬의 옆(+x)으로 돌려, 긴 섬이 세로로 서게 한다(동굴이 위, 성채가 아래).
+// SR: 화면 오른쪽이 가리키는 땅 방향, SD: 화면 아래쪽이 가리키는 땅 방향, EXT: 화면 위아래로 놓이는 섬 반길이.
+const SR = new V3(1, 0, 0), SD = new V3(0, 0, 1); let PORT = false, EXT = HZ;
+function setOrient() { const was = PORT; PORT = VH > VW * 1.05; if (was !== PORT) { zoom = 99; camT.set(0, 0, 0); } SR.set(PORT ? 0 : 1, 0, PORT ? -1 : 0); SD.set(PORT ? 1 : 0, 0, PORT ? 0 : 1); EXT = PORT ? HX : HZ; OFF.copy(SD).multiplyScalar(21).setY(30); document.body.classList.toggle('port', PORT); }
 // 섬 전체(가로 약 56, 세로 약 36)가 위쪽 HUD 아래 남은 공간에 들어오도록 가장 먼 확대 배율을 정한다.
-const HUD_BOT = 20;
+const hudBot = () => PORT ? 100 : 20;
 // 성채와 섬 모서리를 실제로 화면에 투영해, 좌우가 잘리지 않는 확대 배율을 찾는다(원근 때문에 앞쪽과 높은 성채가 더 넓게 보인다).
 function fitWidth() {
   const pts = [new V3(cavePos.x - 3, 3, cavePos.z)]; for (let x = -HX; x <= HX; x += 1) for (let z = -HZ; z <= HZ; z += 1) { const d = islandD(x, z); if (d <= 0 && d > -1.2) pts.push(new V3(x, 0, z)); }
   pts.push(...castlePts);
   const vo = cam.view && cam.view.enabled; if (vo) cam.clearViewOffset();
   // 좌우 끝의 가운데를 화면 가운데로 옮길 양(cam._hx)도 함께 구한다.
-  let z = 1.5, mn = 0, mx = 0; const meas = () => { cam.position.copy(OFF).multiplyScalar(z); cam.lookAt(0, 0, 0); cam.updateMatrixWorld(); mn = 1e9; mx = -1e9; for (const p of pts) { const x = _sp.copy(p).project(cam).x; mn = Math.min(mn, x); mx = Math.max(mx, x); } };
-  for (let it = 0; it < 5; it++) { meas(); z *= (mx - mn) / 2 / .95; } meas(); cam._hx = (mx + mn) / 2;
+  const fv = Math.max(.4, (VH - hudTop(true) - hudBot()) / VH);
+  let z = 1.5, mn = 0, mx = 0, my = 0, ny = 0; const meas = () => { cam.position.copy(OFF).multiplyScalar(z); cam.lookAt(0, 0, 0); cam.updateMatrixWorld(); mn = ny = 1e9; mx = my = -1e9; for (const p of pts) { _sp.copy(p).project(cam); mn = Math.min(mn, _sp.x); mx = Math.max(mx, _sp.x); ny = Math.min(ny, _sp.y); my = Math.max(my, _sp.y); } };
+  for (let it = 0; it < 6; it++) { meas(); z *= Math.max((mx - mn) / 2 / .95, PORT ? (my - ny) / 2 / (.96 * fv) : 0); } meas(); cam._hx = (mx + mn) / 2;
   cam._vk = null; return z;
 }
-function fitZoom() { const k = 2 * Math.tan(20 * Math.PI / 180) * OFF.length(), frac = Math.max(.4, (VH - hudTop(true) - HUD_BOT) / VH), need = fitWidth(), needV = 36 / (k * 1.1 * frac); zoomMax = clamp(Math.max(1.4, need, needV * 1.06), 1.4, 3.4); zoom = clamp(Math.max(zoom, Math.min(need, zoomMax)), zoomMin, zoomMax); }
+function fitZoom() { const k = 2 * Math.tan(20 * Math.PI / 180) * OFF.length(), frac = Math.max(.4, (VH - hudTop(true) - hudBot()) / VH), need = fitWidth(), needV = 36 / (k * 1.1 * frac); zoomMax = clamp(Math.max(1.4, need, PORT ? 0 : needV * 1.06), 1.4, 5); zoom = clamp(Math.max(zoom, Math.min(need, zoomMax)), zoomMin, zoomMax); }
 // 게임 중에는 화면 중심을 HUD 아래 남은 공간의 중심으로 옮긴다(투영만 옮기므로 클릭 판정도 그대로 맞는다).
 function viewShift() {
   if (state !== 'play') { if (cam.view && cam.view.enabled) cam.clearViewOffset(); return; }
   // 카메라 중심 기준으로 섬 앞뒤 끝이 화면 어디에 오는지 재고, 그 가운데가 HUD 아래 남은 공간의 가운데에 오게 한다(이동해도 값이 같아 화면 끌기와 다투지 않는다).
   cam.updateMatrixWorld(); const cur = cam.view && cam.view.enabled ? -cam.view.offsetY : 0;
-  const yT = _sp.set(camT.x, 0, camT.z - HZ).project(cam).y, yB = _sp.set(camT.x, 0, camT.z + HZ).project(cam).y;
-  const mid = (1 - (yT + yB) / 2) / 2 * VH - cur, vo = Math.round((hudTop() + VH - HUD_BOT) / 2 - mid), key = VW + '/' + VH;
+  const yT = _sp.copy(camT).addScaledVector(SD, -EXT).project(cam).y, yB = _sp.copy(camT).addScaledVector(SD, EXT).project(cam).y;
+  const mid = (1 - (yT + yB) / 2) / 2 * VH - cur, vo = Math.round((hudTop() + VH - hudBot()) / 2 - mid), key = VW + '/' + VH;
   const hx = Math.round((cam._hx || 0) * VW / 2); if (vo !== cur || cam._vk !== key + hx) { cam._vk = key + hx; cam.setViewOffset(VW, VH, hx, -vo, VW, VH); }
 }
 function camUpdate(dt, t) {
@@ -795,6 +800,8 @@ function camUpdate(dt, t) {
   const lim = (zoomMax - zoom) / (zoomMax - zoomMin); camT.x = clamp(camT.x, -14 * lim - 2, 14 * lim + 2); camT.z = clamp(camT.z, -9 * lim - 1, 9 * lim + 1);
   cam.position.copy(camT).addScaledVector(OFF, state === 'title' ? .85 : zoom);
   if (G && G.shake > 0) { cam.position.x += rnd(-1, 1) * G.shake * .4; cam.position.y += rnd(-1, 1) * G.shake * .4; G.shake = Math.max(0, G.shake - dt * 1.6); }
+  // 세로 화면처럼 멀리서 볼 때도 안개에 묻히지 않게, 안개 거리를 카메라 거리에 맞춘다.
+  if (scene.fog) { const dd = cam.position.distanceTo(camT); scene.fog.near = Math.max(75, dd + 12); scene.fog.far = Math.max(170, dd + 110); }
   cam.lookAt(camT); viewShift();
 }
 const ray = new THREE.Raycaster(), ndc = new THREE.Vector2(), gplane = new THREE.Plane(new V3(0, 1, 0), 0);
@@ -811,7 +818,7 @@ R.domElement.addEventListener('pointerdown', e => { au(); R.domElement.setPointe
 R.domElement.addEventListener('pointermove', e => {
   if (ptrs.has(e.pointerId)) ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY });
   if (ptrs.size === 2) { const [a, b] = [...ptrs.values()], d = Math.hypot(a.x - b.x, a.y - b.y); if (pinch) zoom = clamp(zoom * pinch / d, zoomMin, zoomMax); pinch = d; return; }
-  if (drag && state === 'play') { const dx = e.clientX - drag.x, dy = e.clientY - drag.y; if (!drag.moved && Math.hypot(e.clientX - drag.sx, e.clientY - drag.sy) > 8) drag.moved = true; if (drag.moved) { const wpp = 2 * Math.tan(20 * Math.PI / 180) * OFF.length() * zoom / VH; camT.x -= dx * wpp; camT.z -= dy * wpp * 1.3; } drag.x = e.clientX; drag.y = e.clientY; }
+  if (drag && state === 'play') { const dx = e.clientX - drag.x, dy = e.clientY - drag.y; if (!drag.moved && Math.hypot(e.clientX - drag.sx, e.clientY - drag.sy) > 8) drag.moved = true; if (drag.moved) { const wpp = 2 * Math.tan(20 * Math.PI / 180) * OFF.length() * zoom / VH; camT.addScaledVector(SR, -dx * wpp).addScaledVector(SD, -dy * wpp * 1.3); } drag.x = e.clientX; drag.y = e.clientY; }
   if (state === 'play' && spellMode) { const { ground } = pick(e.clientX, e.clientY); spellRing.position.set(ground.x, .15, ground.z); spellRing.visible = true; }
   if (state === 'play' && e.pointerType === 'mouse' && !drag) { const { pad } = pick(e.clientX, e.clientY); hover = pad; R.domElement.style.cursor = pad || spellMode ? 'pointer' : 'default'; }
 });
@@ -862,9 +869,11 @@ function updTip() {
 // 메뉴 중심을 화면 안(위쪽 HUD 아래)으로 잡고, 설명 창은 메뉴 옆 빈 쪽에 붙인다.
 function radialPos() { const p = toScreen(_v.set(sel.x, 1.4, sel.z)), top = hudTop() + 66; return { x: clamp(p.x, 72, VW - 72), y: clamp(p.y, top, VH - 72) }; }
 function placeTip() {
-  if (!sel || !tip.classList.contains('on')) return; const p = radialPos(), w = tip.offsetWidth, h = tip.offsetHeight, gap = 84;
-  const left = p.x + gap + w <= VW - 8 || p.x < VW / 2 ? p.x + gap : p.x - gap - w;
-  tip.style.transform = `translate(${Math.round(clamp(left, 8, VW - w - 8))}px,${Math.round(clamp(p.y - h / 2, hudTop() + 6, VH - h - 8))}px)`;
+  if (!sel || !tip.classList.contains('on')) return; const p = radialPos(), w = tip.offsetWidth, h = tip.offsetHeight, gap = 84, top = hudTop() + 6;
+  let x, y;
+  if (p.x + gap + w <= VW - 8 || p.x - gap - w >= 8) { x = p.x + gap + w <= VW - 8 && (p.x < VW / 2 || p.x - gap - w < 8) ? p.x + gap : p.x - gap - w; y = p.y - h / 2; }
+  else { x = p.x - w / 2; y = p.y + 92 + h <= VH - hudBot() ? p.y + 92 : p.y - 92 - h; } // 좁은 세로 화면: 옆에 자리가 없으면 메뉴 위나 아래에 둔다
+  tip.style.transform = `translate(${Math.round(clamp(x, 8, VW - w - 8))}px,${Math.round(clamp(y, top, VH - h - (PORT ? hudBot() : 8)))}px)`;
 }
 radial.addEventListener('pointerover', e => { const b = e.target.closest('[data-act]'); if (b && e.pointerType === 'mouse' && armed !== b.dataset.act) { armed = b.dataset.act; radial.querySelectorAll('.ro').forEach(x => x.classList.toggle('arm', x === b)); updTip(); } });
 radial.addEventListener('pointerout', e => { const b = e.target.closest('[data-act]'); if (b && e.pointerType === 'mouse' && !b.contains(e.relatedTarget)) { armed = null; b.classList.remove('arm'); updTip(); } });
@@ -1178,10 +1187,6 @@ addEventListener('touchend', au, { passive: true });
 addEventListener('pagehide', () => { if (state === 'play' && G && !G.over) saveGame(); });
 // 사파리의 두 손가락 확대(페이지 확대)를 막는다. 게임 안 확대는 따로 처리한다.
 for (const ev of ['gesturestart', 'gesturechange']) document.addEventListener(ev, e => e.preventDefault());
-// 세로로 들면 안내 화면이 덮이므로 게임은 멈춰 둔다.
-const PORTRAIT = matchMedia('(orientation: portrait) and (max-width: 820px) and (pointer: coarse)');
-const onOrient = () => { if (PORTRAIT.matches && state === 'play' && G && !G.over && !G.paused) togglePause(); };
-PORTRAIT.addEventListener ? PORTRAIT.addEventListener('change', onOrient) : PORTRAIT.addListener(onOrient);
 const IS_IOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 const IOS_TIP = IS_IOS && !navigator.standalone && !matchMedia('(display-mode: standalone)').matches;
 document.addEventListener('visibilitychange', () => {

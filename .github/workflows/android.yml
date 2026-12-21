@@ -33,9 +33,8 @@ jobs:
       - name: 안드로이드 프로젝트 생성
         run: npx cap add android
 
-      - name: 가로 화면 고정, 아이콘 교체
+      - name: 아이콘 교체 (화면 방향은 기기 회전을 따름)
         run: |
-          sed -i 's/android:name=".MainActivity"/android:name=".MainActivity"\n            android:screenOrientation="sensorLandscape"/' android/app/src/main/AndroidManifest.xml
           rm -rf android/app/src/main/res/mipmap-anydpi-v26
           for d in android/app/src/main/res/mipmap-*; do
             cp icons/icon-192.png "$d/ic_launcher.png"
