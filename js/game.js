@@ -798,7 +798,14 @@ function camUpdate(dt, t) {
   cam.lookAt(camT); viewShift();
 }
 const ray = new THREE.Raycaster(), ndc = new THREE.Vector2(), gplane = new THREE.Plane(new V3(0, 1, 0), 0);
-function pick(x, y) { ndc.set(x / VW * 2 - 1, -y / VH * 2 + 1); ray.setFromCamera(ndc, cam); const h = ray.intersectObjects(padHits, false)[0]; const g = new V3(); ray.ray.intersectPlane(gplane, g); return { pad: h ? h.object.userData.pad : null, ground: g }; }
+// 폰에서는 빈 터가 손가락보다 작게 보이므로, 정확히 맞지 않아도 화면에서 가까운(TAP_R 픽셀 안) 빈 터를 고른다.
+const TAP_R = 30, _pk = new V3();
+function pick(x, y) {
+  ndc.set(x / VW * 2 - 1, -y / VH * 2 + 1); ray.setFromCamera(ndc, cam); const h = ray.intersectObjects(padHits, false)[0]; const g = new V3(); ray.ray.intersectPlane(gplane, g);
+  let pad = h ? h.object.userData.pad : null;
+  if (!pad) { let bd = TAP_R; for (const pd of PADS) { const s = toScreen(_pk.set(pd.x, PAD_Y, pd.z)), d = Math.hypot(s.x - x, s.y - y); if (d < bd) { bd = d; pad = pd; } } }
+  return { pad, ground: g };
+}
 const ptrs = new Map(); let drag = null, pinch = 0;
 R.domElement.addEventListener('pointerdown', e => { au(); R.domElement.setPointerCapture(e.pointerId); ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY }); if (ptrs.size === 1) drag = { x: e.clientX, y: e.clientY, sx: e.clientX, sy: e.clientY, moved: false }; else { drag = null; const [a, b] = [...ptrs.values()]; pinch = Math.hypot(a.x - b.x, a.y - b.y); } });
 R.domElement.addEventListener('pointermove', e => {
