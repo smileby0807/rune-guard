@@ -79,14 +79,14 @@ const P_MARSH = [[-24, -5], [-16, -5], [-12, -11], [-2, -11], [8, -11], [15, -7]
 const STAGES = [
   { id: 's1', n: '초록 골짜기', sub: '왕국 외곽의 평화롭던 골짜기. 균열에서 나온 첫 무리를 막아내십시오.', theme: 'grass', waves: 8, gold: 260, hm: 1, path: P_VALE },
   { id: 's2', n: '푸른 해안', sub: '등대가 지키는 해안 마을. 바다 건너 박쥐 떼가 날아듭니다.', theme: 'beach', waves: 9, gold: 280, hm: 1.05, path: P_COAST },
-  { id: 's3', n: '단풍 숲', sub: '붉게 물든 숲길. 늑대 무리가 낙엽을 헤치고 달려옵니다.', theme: 'autumn', waves: 10, gold: 300, hm: 1.1, path: mz(P_CANYON) },
-  { id: 's4', n: '붉은 협곡', sub: '모래바람 부는 협곡. 갑옷을 두른 오크 전사들이 진군합니다.', theme: 'desert', waves: 10, gold: 310, hm: 1.15, path: P_CANYON },
-  { id: 's5', n: '안개 늪', sub: '독안개가 깔린 늪지. 주술사들이 괴물을 끝없이 치료합니다.', theme: 'swamp', waves: 11, gold: 320, hm: 1.2, path: P_MARSH },
-  { id: 's6', n: '바위 산맥', sub: '험준한 산길. 해골 기사들이 녹슨 칼을 들고 올라옵니다.', theme: 'mountain', waves: 11, gold: 330, hm: 1.25, path: P_RIDGE },
-  { id: 's7', n: '잿빛 전쟁터', sub: '옛 전쟁의 흔적이 남은 평원. 적의 대군이 다시 몰려옵니다.', theme: 'battle', waves: 12, gold: 350, hm: 1.3, path: mz(P_VALE) },
-  { id: 's8', n: '얼음 고개', sub: '눈보라 속 관문. 트롤과 바위 골렘이 성채를 노립니다.', theme: 'snow', waves: 12, gold: 360, hm: 1.35, path: P_PASS },
-  { id: 's9', n: '불의 화산', sub: '용암이 흐르는 화산 지대. 망령들이 하늘을 뒤덮습니다.', theme: 'volcano', waves: 13, gold: 380, hm: 1.4, path: mz(P_RIDGE) },
-  { id: 's10', n: '어둠의 균열', sub: '모든 괴물이 태어난 곳. 균열의 군주를 쓰러뜨리십시오.', theme: 'rift', waves: 15, gold: 400, hm: 1.75, path: mz(P_MARSH) },
+  { id: 's3', n: '단풍 숲', sub: '붉게 물든 숲길. 늑대 무리가 낙엽을 헤치고 달려옵니다.', theme: 'autumn', waves: 10, gold: 300, hm: 1.09, path: mz(P_CANYON) },
+  { id: 's4', n: '붉은 협곡', sub: '모래바람 부는 협곡. 갑옷을 두른 오크 전사들이 진군합니다.', theme: 'desert', waves: 10, gold: 310, hm: 1.11, path: P_CANYON },
+  { id: 's5', n: '안개 늪', sub: '독안개가 깔린 늪지. 주술사들이 괴물을 끝없이 치료합니다.', theme: 'swamp', waves: 11, gold: 330, hm: 1.13, path: P_MARSH },
+  { id: 's6', n: '바위 산맥', sub: '험준한 산길. 해골 기사들이 녹슨 칼을 들고 올라옵니다.', theme: 'mountain', waves: 11, gold: 370, hm: 1.15, path: P_RIDGE },
+  { id: 's7', n: '잿빛 전쟁터', sub: '옛 전쟁의 흔적이 남은 평원. 적의 대군이 다시 몰려옵니다.', theme: 'battle', waves: 12, gold: 410, hm: 1.16, path: mz(P_VALE) },
+  { id: 's8', n: '얼음 고개', sub: '눈보라 속 관문. 트롤과 바위 골렘이 성채를 노립니다.', theme: 'snow', waves: 12, gold: 430, hm: 1.19, path: P_PASS },
+  { id: 's9', n: '불의 화산', sub: '용암이 흐르는 화산 지대. 망령들이 하늘을 뒤덮습니다.', theme: 'volcano', waves: 13, gold: 460, hm: 1.22, path: mz(P_RIDGE) },
+  { id: 's10', n: '어둠의 균열', sub: '모든 괴물이 태어난 곳. 균열의 군주를 쓰러뜨리십시오.', theme: 'rift', waves: 15, gold: 490, hm: 1.5, path: mz(P_MARSH) },
 ];
 // 11~50 스테이지: 10개씩 4개 장(章)을 더한다. 같은 자리(k)의 1장 스테이지를 기준으로 장이 오를수록 적이 단단해지고 웨이브가 늘며, 시작 골드도 늘린다.
 const mx = p => p.map(([x, z]) => [-x, z]).reverse();
@@ -137,13 +137,13 @@ const CHAPTERS = ['균열의 시작', '돌아온 그림자', '잊힌 왕국', '�
   ['rift', '균열의 심장', '모든 균열이 시작된 곳. 군주를 쓰러뜨리고 왕국을 구하십시오.'],
 ].forEach(([theme, n, sub], j) => {
   const i = 10 + j, c = Math.floor(i / 10), k = i % 10, b = STAGES[k];
-  STAGES.push({ id: 's' + (i + 1), n, sub, theme, waves: Math.min(15, b.waves + Math.ceil(c / 2)), gold: b.gold + c * 80, hm: +(b.hm * (1 + c * (k === 9 ? .015 : .06))).toFixed(3), d: Math.min(9, k + c), path: PATHS[PATH_FIX[i + 1] ?? (k === 9 ? [7, 14, 6, 15][c - 1] : (k * 5 + c * 7 + 3) % PATHS.length)] });
+  STAGES.push({ id: 's' + (i + 1), n, sub, theme, waves: Math.min(15, b.waves + Math.ceil(c / 2)), gold: b.gold + c * 80, hm: +(b.hm * (1 + c * (k === 9 ? .05 : .09))).toFixed(3), d: Math.min(9, k + c), path: PATHS[PATH_FIX[i + 1] ?? (k === 9 ? [7, 14, 6, 15][c - 1] : (k * 5 + c * 7 + 3) % PATHS.length)] });
 });
 // 스테이지의 웨이브 목록을 만든다. 앞 스테이지는 쉬운 틀까지만 쓰고, 뒤로 갈수록 수가 늘고 새 적이 섞인다.
 function stageWaves(si) {
   const N = STAGES[si].waves, d = STAGES[si].d ?? si, maxT = Math.min(11, 5 + d), out = [];
   for (let w = 0; w < N - 1; w++) {
-    const ti = Math.min(11, Math.round(w * maxT / Math.max(1, N - 2))), cm = 1 + d * .06 + Math.max(0, w - 10) * .08, grp = [];
+    const ti = Math.min(11, Math.round(w * maxT / Math.max(1, N - 2))), cm = 1 + d * .035 + Math.max(0, w - 10) * .08, grp = [];
     for (const [t, n, gap, dl] of WAVES[ti]) {
       const c = Math.max(1, Math.round(n * cm)), sub = t === 'orc' && d >= 4 ? 'skeleton' : t === 'bat' && d >= 6 ? 'wraith' : null;
       if (sub && c > 1) { grp.push([t, Math.ceil(c / 2), gap * 2, dl], [sub, Math.floor(c / 2), gap * 2, dl + gap]); } else grp.push([t, c, gap, dl]);
